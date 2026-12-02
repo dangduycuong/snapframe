@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/extracted_frame.dart';
 import '../services/video_frame_service.dart';
@@ -53,7 +54,9 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
           progressMessage: '',
         ),
       );
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('🔥 [CUBIT ERROR] extractFrames: $e');
+      debugPrint(stackTrace.toString());
       emit(
         state.copyWith(
           status: ProcessStatus.idle,

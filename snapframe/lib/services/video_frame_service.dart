@@ -4,6 +4,7 @@ import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail.dart';
 import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail_platform_interface.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -32,7 +33,15 @@ class VideoFrameService {
     required double intervalSec,
     required void Function(int current, int total) onProgress,
   }) async {
+    debugPrint('=== [SNAPFRAME DEBUG] ===');
+    debugPrint('Video path: ${videoFile.path}');
+    debugPrint(
+      'Video exists: ${videoFile.existsSync()}, size: ${videoFile.lengthSync()} bytes',
+    );
+
     final totalDuration = await getVideoDurationSec(videoFile);
+    debugPrint('Video duration: $totalDuration sec');
+
     final tempDir = await getTemporaryDirectory();
     final batchId = DateTime.now().millisecondsSinceEpoch;
 
@@ -47,27 +56,38 @@ class VideoFrameService {
       final sec = timestamps[i];
       final destPath = '${tempDir.path}/frame_${batchId}_$i.jpg';
 
-      // Cập nhật theo API mới của fc_native_video_thumbnail
-      final success = await _thumbnailPlugin.saveThumbnailToFile(
-        srcFile: videoFile.path,
-        destFile: destPath,
-        width:
-            3840, // Nâng trần lên 4K để không bao giờ bị ép giảm độ phân giải
-        height: 3840, // Để bằng nhau giúp video ngang hay dọc đều giữ trọn kích thước gốc
-        quality: 100, // Chất lượng nén JPEG tối đa
-        at: FcVideoThumbnailTime(
-          (sec * 1000).toInt(),
-          FcVideoThumbnailTimeUnit.milliseconds,
-        ),
-      );
+      try {
+        final success = await _thumbnailPlugin.saveThumbnailToFile(
+          srcFile: videoFile.path,
+          destFile: destPath,
+          width: 3840,
+          height: 3840,
+          quality: 100,
+          at: FcVideoThumbnailTime(
+            (sec * 1000).toInt(),
+            FcVideoThumbnailTimeUnit.milliseconds,
+          ),
+        );
 
-      if (success && File(destPath).existsSync()) {
-        frames.add(ExtractedFrame(filePath: destPath, timestampSec: sec));
+        final fileCreated = File(destPath).existsSync();
+        if (!success || !fileCreated) {
+          debugPrint(
+            '⚠️ Frame $i (${sec}s) THẤT BẠI -> success=$success, fileCreated=$fileCreated',
+          );
+        } else {
+          frames.add(ExtractedFrame(filePath: destPath, timestampSec: sec));
+        }
+      } catch (e, stack) {
+        debugPrint('❌ Frame $i (${sec}s) LỖI EXCEPTION: $e');
+        debugPrint(stack.toString());
       }
 
       onProgress(i + 1, timestamps.length);
     }
 
+    debugPrint(
+      '=== KẾT QUẢ: Tách được ${frames.length}/${timestamps.length} ảnh ===',
+    );
     return frames;
   }
 
