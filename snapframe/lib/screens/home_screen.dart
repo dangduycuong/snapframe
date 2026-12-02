@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../cubit/frame_extractor_cubit.dart';
+import '../cubit/frame_extractor_state.dart';
+import 'widgets/control_panel.dart';
+import 'widgets/frame_grid_view.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<FrameExtractorCubit>();
+
+    return BlocConsumer<FrameExtractorCubit, FrameExtractorState>(
+      listenWhen: (prev, curr) =>
+          curr.feedbackMessage != null &&
+          prev.feedbackMessage != curr.feedbackMessage,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.feedbackMessage!),
+            backgroundColor: state.isError ? Colors.redAccent : null,
+          ),
+        );
+      },
+      builder: (context, state) {
+        final allSelected =
+            state.frames.isNotEmpty &&
+            state.selectedCount == state.frames.length;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text(
+              'SnapFrame',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            centerTitle: true,
+            actions: [
+              if (state.frames.isNotEmpty && !state.isBusy)
+                TextButton(
+                  onPressed: () => cubit.toggleSelectAll(!allSelected),
+                  child: Text(allSelected ? 'Bỏ chọn hết' : 'Chọn tất cả'),
+                ),
+            ],
+          ),
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                ControlPanel(
+                  videoFile: state.videoFile,
+                  intervalSec: state.intervalSec,
+                  isBusy: state.isBusy,
+                  onPickVideo: cubit.pickVideo,
+                  onIntervalChanged: cubit.updateInterval,
+                  onExtract: cubit.extractFrames,
+                ),
+                const SizedBox(height: 12),
+                if (state.isBusy) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 6),
+                  Text(
+                    state.progressMessage,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Expanded(
+                  child: FrameGridView(
+                    frames: state.frames,
+                    onToggleSelect: cubit.toggleFrameSelection,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          floatingActionButton: state.selectedCount > 0 && !state.isBusy
+              ? FloatingActionButton.extended(
+                  onPressed: cubit.saveSelectedFrames,
+                  icon: const Icon(Icons.save_alt),
+                  label: Text('Lưu ${state.selectedCount} ảnh'),
+                )
+              : null,
+        );
+      },
+    );
+  }
+}
