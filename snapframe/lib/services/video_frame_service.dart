@@ -51,9 +51,10 @@ class VideoFrameService {
       final success = await _thumbnailPlugin.saveThumbnailToFile(
         srcFile: videoFile.path,
         destFile: destPath,
-        width: 1080,
-        height: 1920,
-        quality: 95,
+        width:
+            3840, // Nâng trần lên 4K để không bao giờ bị ép giảm độ phân giải
+        height: 3840, // Để bằng nhau giúp video ngang hay dọc đều giữ trọn kích thước gốc
+        quality: 100, // Chất lượng nén JPEG tối đa
         at: FcVideoThumbnailTime(
           (sec * 1000).toInt(),
           FcVideoThumbnailTimeUnit.milliseconds,
