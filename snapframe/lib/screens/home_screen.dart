@@ -3,11 +3,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubit/frame_extractor_cubit.dart';
 import '../cubit/frame_extractor_state.dart';
+import 'frame_preview_screen.dart';
 import 'widgets/control_panel.dart';
 import 'widgets/frame_grid_view.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
+
+  void _openPreview(BuildContext context, int index) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FramePreviewScreen(initialIndex: index),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +63,7 @@ class HomeScreen extends StatelessWidget {
                   intervalSec: state.intervalSec,
                   isBusy: state.isBusy,
                   onPickVideo: cubit.pickVideo,
+                  onSubmitUrl: cubit.loadAndExtractFromUrl,
                   onIntervalChanged: cubit.updateInterval,
                   onExtract: cubit.extractFrames,
                 ),
@@ -71,6 +81,7 @@ class HomeScreen extends StatelessWidget {
                   child: FrameGridView(
                     frames: state.frames,
                     onToggleSelect: cubit.toggleFrameSelection,
+                    onOpenPreview: (index) => _openPreview(context, index),
                   ),
                 ),
               ],

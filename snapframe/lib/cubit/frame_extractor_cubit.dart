@@ -1,20 +1,65 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../models/extracted_frame.dart';
+import '../services/tiktok_download_service.dart';
 import '../services/video_frame_service.dart';
 import 'frame_extractor_state.dart';
 
 class FrameExtractorCubit extends Cubit<FrameExtractorState> {
-  final VideoFrameService _service;
+  final VideoFrameService _videoService;
+  final TikTokDownloadService _tiktokService;
 
-  FrameExtractorCubit(this._service) : super(const FrameExtractorState());
+  FrameExtractorCubit(this._videoService, this._tiktokService)
+    : super(const FrameExtractorState());
 
   Future<void> pickVideo() async {
     if (state.isBusy) return;
-    final file = await _service.pickVideo();
+    final file = await _videoService.pickVideo();
     if (file != null) {
       emit(state.copyWith(videoFile: file, frames: [], clearFeedback: true));
+    }
+  }
+
+  /// Tải video từ link TikTok và tự động tách ảnh luôn
+  Future<void> loadAndExtractFromUrl(String url) async {
+    if (state.isBusy) return;
+
+    emit(
+      state.copyWith(
+        status: ProcessStatus.downloading,
+        frames: [],
+        progressMessage: 'Đang lấy thông tin video TikTok...',
+        clearFeedback: true,
+      ),
+    );
+
+    try {
+      final downloadedFile = await _tiktokService.downloadVideoFromUrl(
+        url,
+        onDownloadProgress: (progress) {
+          final percent = (progress * 100).toInt();
+          emit(state.copyWith(progressMessage: 'Đang tải video: $percent%'));
+        },
+      );
+
+      emit(
+        state.copyWith(
+          status: ProcessStatus.idle,
+          videoFile: downloadedFile,
+          progressMessage: '',
+        ),
+      );
+
+      await extractFrames();
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: ProcessStatus.idle,
+          progressMessage: '',
+          feedbackMessage: e.toString().replaceFirst('Exception: ', ''),
+          isError: true,
+        ),
+      );
     }
   }
 
@@ -37,7 +82,7 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     );
 
     try {
-      final result = await _service.extractFrames(
+      final result = await _videoService.extractFrames(
         videoFile: video,
         intervalSec: state.intervalSec,
         onProgress: (current, total) {
@@ -54,9 +99,7 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
           progressMessage: '',
         ),
       );
-    } catch (e, stackTrace) {
-      debugPrint('🔥 [CUBIT ERROR] extractFrames: $e');
-      debugPrint(stackTrace.toString());
+    } catch (e) {
       emit(
         state.copyWith(
           status: ProcessStatus.idle,
@@ -98,7 +141,7 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     );
 
     try {
-      final count = await _service.saveFramesToGallery(state.frames);
+      final count = await _videoService.saveFramesToGallery(state.frames);
       emit(
         state.copyWith(
           status: ProcessStatus.idle,

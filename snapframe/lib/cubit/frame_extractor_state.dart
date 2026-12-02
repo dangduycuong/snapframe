@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../models/extracted_frame.dart';
 
-enum ProcessStatus { idle, extracting, saving }
+enum ProcessStatus { idle, downloading, extracting, saving }
 
 class FrameExtractorState extends Equatable {
   final File? videoFile;

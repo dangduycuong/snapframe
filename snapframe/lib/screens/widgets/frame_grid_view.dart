@@ -7,11 +7,13 @@ import '../../models/extracted_frame.dart';
 class FrameGridView extends StatelessWidget {
   final List<ExtractedFrame> frames;
   final ValueChanged<int> onToggleSelect;
+  final ValueChanged<int> onOpenPreview;
 
   const FrameGridView({
     super.key,
     required this.frames,
     required this.onToggleSelect,
+    required this.onOpenPreview,
   });
 
   @override
@@ -19,7 +21,7 @@ class FrameGridView extends StatelessWidget {
     if (frames.isEmpty) {
       return const Center(
         child: Text(
-          'Chọn video và bấm "Tách ảnh ngay"\nđể xem trước các khung hình tại đây.',
+          'Dán link TikTok hoặc chọn video\nđể xem trước các khung hình tại đây.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey),
         ),
@@ -38,7 +40,7 @@ class FrameGridView extends StatelessWidget {
       itemBuilder: (context, index) {
         final frame = frames[index];
         return GestureDetector(
-          onTap: () => onToggleSelect(index),
+          onTap: () => onOpenPreview(index), // Chạm vào ảnh để xem phóng to
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -52,15 +54,25 @@ class FrameGridView extends StatelessWidget {
                   ),
                 ),
               ),
+              // Vùng chạm riêng cho nút tick chọn nhanh ở góc trên phải
               Positioned(
-                top: 6,
-                right: 6,
-                child: Icon(
-                  frame.isSelected
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: frame.isSelected ? Colors.greenAccent : Colors.white70,
-                  size: 22,
+                top: 0,
+                right: 0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onToggleSelect(index),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      frame.isSelected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      color: frame.isSelected
+                          ? Colors.greenAccent
+                          : Colors.white70,
+                      size: 24,
+                    ),
+                  ),
                 ),
               ),
               Positioned(
