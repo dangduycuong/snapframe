@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail.dart';
 import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail_platform_interface.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -31,6 +31,8 @@ class VideoFrameService {
   Future<List<ExtractedFrame>> extractFrames({
     required File videoFile,
     required double intervalSec,
+    double? startSec,
+    double? endSec,
     required void Function(int current, int total) onProgress,
   }) async {
     debugPrint('=== [SNAPFRAME DEBUG] ===');
@@ -42,18 +44,29 @@ class VideoFrameService {
     final totalDuration = await getVideoDurationSec(videoFile);
     debugPrint('Video duration: $totalDuration sec');
 
+    final effectiveStart = (startSec ?? 0.0).clamp(0.0, totalDuration);
+    final effectiveEnd = (endSec ?? totalDuration).clamp(
+      effectiveStart,
+      totalDuration,
+    );
+
     final tempDir = await getTemporaryDirectory();
     final batchId = DateTime.now().millisecondsSinceEpoch;
 
-    final List<double> timestamps = [];
-    for (double t = 0.0; t < totalDuration; t += intervalSec) {
-      timestamps.add(t);
+    final int startMs = (effectiveStart * 1000).round();
+    final int endMs = (effectiveEnd * 1000).round();
+    final int stepMs = (intervalSec * 1000).round().clamp(50, 60000);
+
+    final List<int> timestampMsList = [];
+    for (int ms = startMs; ms <= endMs; ms += stepMs) {
+      timestampMsList.add(ms);
     }
 
     final List<ExtractedFrame> frames = [];
 
-    for (int i = 0; i < timestamps.length; i++) {
-      final sec = timestamps[i];
+    for (int i = 0; i < timestampMsList.length; i++) {
+      final currentMs = timestampMsList[i];
+      final sec = currentMs / 1000.0;
       final destPath = '${tempDir.path}/frame_${batchId}_$i.jpg';
 
       try {
@@ -64,7 +77,7 @@ class VideoFrameService {
           height: 3840,
           quality: 100,
           at: FcVideoThumbnailTime(
-            (sec * 1000).toInt(),
+            currentMs,
             FcVideoThumbnailTimeUnit.milliseconds,
           ),
         );
@@ -82,11 +95,11 @@ class VideoFrameService {
         debugPrint(stack.toString());
       }
 
-      onProgress(i + 1, timestamps.length);
+      onProgress(i + 1, timestampMsList.length);
     }
 
     debugPrint(
-      '=== KẾT QUẢ: Tách được ${frames.length}/${timestamps.length} ảnh ===',
+      '=== KẾT QUẢ: Tách được ${frames.length}/${timestampMsList.length} ảnh ===',
     );
     return frames;
   }

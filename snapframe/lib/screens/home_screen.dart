@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../cubit/frame_extractor_cubit.dart';
 import '../cubit/frame_extractor_state.dart';
@@ -60,10 +60,14 @@ class HomeScreen extends StatelessWidget {
               children: [
                 ControlPanel(
                   videoFile: state.videoFile,
+                  videoDurationSec: state.videoDurationSec,
+                  startSec: state.startSec,
+                  endSec: state.endSec,
                   intervalSec: state.intervalSec,
                   isBusy: state.isBusy,
                   onPickVideo: cubit.pickVideo,
                   onSubmitUrl: cubit.loadAndExtractFromUrl,
+                  onTimeRangeChanged: cubit.updateTimeRange,
                   onIntervalChanged: cubit.updateInterval,
                   onExtract: cubit.extractFrames,
                 ),
