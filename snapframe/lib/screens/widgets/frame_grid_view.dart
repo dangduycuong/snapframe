@@ -46,14 +46,14 @@ class FrameGridView extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(11),
               border: Border.all(
                 color: frame.isSelected ? darkGreen : Colors.transparent,
-                width: 3.0,
+                width: 1.8,
               ),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(9.0),
+              borderRadius: BorderRadius.circular(9.2),
               child: Stack(
                 fit: StackFit.expand,
                 children: [

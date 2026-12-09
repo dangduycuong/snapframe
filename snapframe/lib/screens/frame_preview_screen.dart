@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubit/frame_extractor_cubit.dart';
 import '../cubit/frame_extractor_state.dart';
+import '../services/image_action_service.dart';
+import 'widgets/preview_bottom_bar.dart';
 
 class FramePreviewScreen extends StatefulWidget {
   final int initialIndex;
@@ -17,6 +19,7 @@ class FramePreviewScreen extends StatefulWidget {
 
 class _FramePreviewScreenState extends State<FramePreviewScreen> {
   late final PageController _pageController;
+  final ImageActionService _imageActionService = ImageActionService();
   late int _currentIndex;
 
   @override
@@ -32,9 +35,54 @@ class _FramePreviewScreenState extends State<FramePreviewScreen> {
     super.dispose();
   }
 
+  Future<void> _handleCopy(String filePath) async {
+    try {
+      await _imageActionService.copyImageToClipboard(filePath);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Đã copy ảnh! Bạn có thể dán thẳng vào khung bình luận.',
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleShare(String filePath) async {
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      final origin = box != null
+          ? box.localToGlobal(Offset.zero) & box.size
+          : null;
+      await _imageActionService.shareImage(
+        filePath,
+        sharePositionOrigin: origin,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<FrameExtractorCubit>();
+    final darkGreen = Colors.green.shade800;
 
     return BlocBuilder<FrameExtractorCubit, FrameExtractorState>(
       builder: (context, state) {
@@ -54,16 +102,21 @@ class _FramePreviewScreenState extends State<FramePreviewScreen> {
               style: const TextStyle(fontSize: 16),
             ),
             actions: [
-              // Nút tick chọn / bỏ chọn trực tiếp ngay khi đang xem to
               IconButton(
-                icon: Icon(
-                  currentFrame.isSelected
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: currentFrame.isSelected
-                      ? Colors.greenAccent
-                      : Colors.white70,
-                  size: 28,
+                icon: Container(
+                  decoration: BoxDecoration(
+                    color: currentFrame.isSelected
+                        ? Colors.white
+                        : Colors.transparent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    currentFrame.isSelected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    color: currentFrame.isSelected ? darkGreen : Colors.white70,
+                    size: 28,
+                  ),
                 ),
                 onPressed: () => cubit.toggleFrameSelection(_currentIndex),
               ),
@@ -80,32 +133,18 @@ class _FramePreviewScreenState extends State<FramePreviewScreen> {
               final frame = state.frames[index];
               return InteractiveViewer(
                 minScale: 1.0,
-                maxScale: 4.0, // Cho phép zoom tối đa 4x để soi độ nét
+                maxScale: 4.0,
                 child: Center(
                   child: Image.file(File(frame.filePath), fit: BoxFit.contain),
                 ),
               );
             },
           ),
-          bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: currentFrame.isSelected
-                      ? Colors.grey.shade800
-                      : Colors.green.shade700,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => cubit.toggleFrameSelection(_currentIndex),
-                icon: Icon(currentFrame.isSelected ? Icons.close : Icons.check),
-                label: Text(
-                  currentFrame.isSelected
-                      ? 'Bỏ chọn tấm này'
-                      : 'Chọn giữ lại tấm này',
-                ),
-              ),
-            ),
+          bottomNavigationBar: PreviewBottomBar(
+            isSelected: currentFrame.isSelected,
+            onCopy: () => _handleCopy(currentFrame.filePath),
+            onShare: () => _handleShare(currentFrame.filePath),
+            onToggleSelect: () => cubit.toggleFrameSelection(_currentIndex),
           ),
         );
       },
