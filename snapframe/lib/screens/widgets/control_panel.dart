@@ -72,29 +72,11 @@ class _ControlPanelState extends State<ControlPanel> {
     widget.onTimeRangeChanged(adjustedStart, clampedEnd);
   }
 
-  String _formatTime(double seconds) {
-    final mins = (seconds ~/ 60).toString().padLeft(2, '0');
-    final secs = (seconds % 60).toStringAsFixed(1).padLeft(4, '0');
-    return '$mins:$secs';
-  }
-
-  int _estimateFrameCount() {
-    if (widget.videoFile == null || widget.endSec <= widget.startSec) return 0;
-    final durationMs = ((widget.endSec - widget.startSec) * 1000).round();
-    final stepMs = (widget.intervalSec * 1000).round();
-    if (stepMs <= 0) return 0;
-    return (durationMs ~/ stepMs) + 1;
-  }
-
   @override
   Widget build(BuildContext context) {
     final fileName = widget.videoFile != null
         ? widget.videoFile!.path.split('/').last
         : 'Chưa chọn video nào';
-    final hasValidDuration =
-        widget.videoFile != null && widget.videoDurationSec > 0;
-    final estimatedCount = _estimateFrameCount();
-
     final hasValidDuration =
         widget.videoFile != null && widget.videoDurationSec > 0;
     final estimatedCount = _estimateFrameCount();
