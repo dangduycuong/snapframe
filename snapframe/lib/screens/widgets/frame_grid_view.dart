@@ -28,6 +28,8 @@ class FrameGridView extends StatelessWidget {
       );
     }
 
+    final darkGreen = Colors.green.shade800;
+
     return GridView.builder(
       padding: const EdgeInsets.only(bottom: 88),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -46,20 +48,16 @@ class FrameGridView extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: frame.isSelected
-                    ? Colors.greenAccent
-                    : Colors.transparent,
-                width: 2.5, // Viền xanh nổi bật khi được chọn
+                color: frame.isSelected ? darkGreen : Colors.transparent,
+                width: 3.0,
               ),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(9.5),
+              borderRadius: BorderRadius.circular(9.0),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Luôn hiển thị sáng rõ 100%, không làm mờ
                   Image.file(File(frame.filePath), fit: BoxFit.cover),
-                  // Vùng chạm riêng cho nút tick chọn nhanh
                   Positioned(
                     top: 0,
                     right: 0,
@@ -69,17 +67,17 @@ class FrameGridView extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(6),
                         child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.black38,
+                          decoration: BoxDecoration(
+                            color: frame.isSelected
+                                ? Colors.white
+                                : Colors.black45,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             frame.isSelected
                                 ? Icons.check_circle
                                 : Icons.radio_button_unchecked,
-                            color: frame.isSelected
-                                ? Colors.greenAccent
-                                : Colors.white,
+                            color: frame.isSelected ? darkGreen : Colors.white,
                             size: 24,
                           ),
                         ),
