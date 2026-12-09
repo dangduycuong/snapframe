@@ -16,11 +16,20 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     if (state.isBusy) return;
     final file = await _videoService.pickVideo();
     if (file != null) {
-      emit(state.copyWith(videoFile: file, frames: [], clearFeedback: true));
+      final duration = await _videoService.getVideoDurationSec(file);
+      emit(
+        state.copyWith(
+          videoFile: file,
+          videoDurationSec: duration,
+          startSec: 0.0,
+          endSec: duration,
+          frames: [],
+          clearFeedback: true,
+        ),
+      );
     }
   }
 
-  /// Tải video từ link TikTok và tự động tách ảnh luôn
   Future<void> loadAndExtractFromUrl(String url) async {
     if (state.isBusy) return;
 
@@ -42,10 +51,15 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
         },
       );
 
+      final duration = await _videoService.getVideoDurationSec(downloadedFile);
+
       emit(
         state.copyWith(
           status: ProcessStatus.idle,
           videoFile: downloadedFile,
+          videoDurationSec: duration,
+          startSec: 0.0,
+          endSec: duration,
           progressMessage: '',
         ),
       );
@@ -68,6 +82,13 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     emit(state.copyWith(intervalSec: value, clearFeedback: true));
   }
 
+  void updateTimeRange(double startSec, double endSec) {
+    if (state.isBusy) return;
+    emit(
+      state.copyWith(startSec: startSec, endSec: endSec, clearFeedback: true),
+    );
+  }
+
   Future<void> extractFrames() async {
     final video = state.videoFile;
     if (video == null || state.isBusy) return;
@@ -85,6 +106,8 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
       final result = await _videoService.extractFrames(
         videoFile: video,
         intervalSec: state.intervalSec,
+        startSec: state.startSec,
+        endSec: state.endSec,
         onProgress: (current, total) {
           emit(
             state.copyWith(progressMessage: 'Đang tách ảnh: $current / $total'),

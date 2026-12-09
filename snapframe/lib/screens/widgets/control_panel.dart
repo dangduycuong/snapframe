@@ -1,24 +1,35 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+
+import 'extraction_settings_section.dart';
+import 'mini_video_player_section.dart';
+import 'video_source_bar.dart';
 
 class ControlPanel extends StatefulWidget {
   final File? videoFile;
+  final double videoDurationSec;
+  final double startSec;
+  final double endSec;
   final double intervalSec;
   final bool isBusy;
   final VoidCallback onPickVideo;
   final ValueChanged<String> onSubmitUrl;
+  final void Function(double start, double end) onTimeRangeChanged;
   final ValueChanged<double> onIntervalChanged;
   final VoidCallback onExtract;
 
   const ControlPanel({
     super.key,
     required this.videoFile,
+    required this.videoDurationSec,
+    required this.startSec,
+    required this.endSec,
     required this.intervalSec,
     required this.isBusy,
     required this.onPickVideo,
     required this.onSubmitUrl,
+    required this.onTimeRangeChanged,
     required this.onIntervalChanged,
     required this.onExtract,
   });
@@ -28,21 +39,37 @@ class ControlPanel extends StatefulWidget {
 }
 
 class _ControlPanelState extends State<ControlPanel> {
-  final TextEditingController _urlController = TextEditingController();
+  bool _isExpanded = true;
+  bool _showPreviewPlayer = false;
 
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
+  String _formatTime(double seconds) {
+    final mins = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (seconds % 60).toStringAsFixed(1).padLeft(4, '0');
+    return '$mins:$secs';
   }
 
-  Future<void> _pasteAndRun() async {
-    final clipData = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = clipData?.text?.trim() ?? '';
-    if (text.isNotEmpty) {
-      _urlController.text = text;
-      widget.onSubmitUrl(text);
-    }
+  int _estimateFrameCount() {
+    if (widget.videoFile == null || widget.endSec <= widget.startSec) return 0;
+    final durationMs = ((widget.endSec - widget.startSec) * 1000).round();
+    final stepMs = (widget.intervalSec * 1000).round();
+    if (stepMs <= 0) return 0;
+    return (durationMs ~/ stepMs) + 1;
+  }
+
+  void _handleSetStart(double sec) {
+    final clampedStart = sec.clamp(0.0, widget.videoDurationSec);
+    final adjustedEnd = clampedStart >= widget.endSec
+        ? (clampedStart + 0.1).clamp(0.0, widget.videoDurationSec)
+        : widget.endSec;
+    widget.onTimeRangeChanged(clampedStart, adjustedEnd);
+  }
+
+  void _handleSetEnd(double sec) {
+    final clampedEnd = sec.clamp(0.0, widget.videoDurationSec);
+    final adjustedStart = clampedEnd <= widget.startSec
+        ? (clampedEnd - 0.1).clamp(0.0, widget.videoDurationSec)
+        : widget.startSec;
+    widget.onTimeRangeChanged(adjustedStart, clampedEnd);
   }
 
   @override
@@ -50,9 +77,12 @@ class _ControlPanelState extends State<ControlPanel> {
     final fileName = widget.videoFile != null
         ? widget.videoFile!.path.split('/').last
         : 'Chưa chọn video nào';
+    final hasValidDuration =
+        widget.videoFile != null && widget.videoDurationSec > 0;
+    final estimatedCount = _estimateFrameCount();
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest
             .withValues(alpha: 0.4),
@@ -61,102 +91,104 @@ class _ControlPanelState extends State<ControlPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Hàng 1: Dán link TikTok trực tiếp
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _urlController,
-                  enabled: !widget.isBusy,
-                  decoration: InputDecoration(
-                    hintText: 'Dán link video TikTok...',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    suffixIcon: _urlController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () {
-                              setState(() => _urlController.clear());
-                            },
-                          )
-                        : null,
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.tune,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: widget.onSubmitUrl,
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: widget.isBusy
-                    ? null
-                    : () {
-                        if (_urlController.text.trim().isNotEmpty) {
-                          widget.onSubmitUrl(_urlController.text);
-                        } else {
-                          _pasteAndRun();
-                        }
-                      },
-                icon: const Icon(Icons.content_paste_go, size: 18),
-                label: Text(
-                  _urlController.text.trim().isNotEmpty ? 'Tải' : 'Dán',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          // Hàng 2: Chọn video có sẵn trong máy
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _isExpanded
+                          ? 'Bảng điều khiển tách ảnh'
+                          : (hasValidDuration
+                                ? '${_formatTime(widget.startSec)} - ${_formatTime(widget.endSec)} • ${widget.intervalSec.toStringAsFixed(2)}s'
+                                : fileName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                  Text(
+                    _isExpanded ? 'Thu gọn' : 'Mở rộng',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _isExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              FilledButton.tonalIcon(
-                onPressed: widget.isBusy ? null : widget.onPickVideo,
-                icon: const Icon(Icons.video_library_outlined, size: 18),
-                label: const Text('Thư viện'),
+            ),
+          ),
+          if (_isExpanded) ...[
+            const SizedBox(height: 10),
+            VideoSourceBar(
+              videoFile: widget.videoFile,
+              hasValidDuration: hasValidDuration,
+              isBusy: widget.isBusy,
+              showPreviewPlayer: _showPreviewPlayer,
+              onPickVideo: widget.onPickVideo,
+              onSubmitUrl: widget.onSubmitUrl,
+              onTogglePreview: () {
+                setState(() => _showPreviewPlayer = !_showPreviewPlayer);
+              },
+            ),
+            if (hasValidDuration && _showPreviewPlayer)
+              MiniVideoPlayerSection(
+                videoFile: widget.videoFile!,
+                startSec: widget.startSec,
+                endSec: widget.endSec,
+                isBusy: widget.isBusy,
+                onSetStart: _handleSetStart,
+                onSetEnd: _handleSetEnd,
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Khoảng cách chụp:'),
-              Text(
-                '${widget.intervalSec.toStringAsFixed(1)} giây / ảnh',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+            if (hasValidDuration)
+              ExtractionSettingsSection(
+                videoDurationSec: widget.videoDurationSec,
+                startSec: widget.startSec,
+                endSec: widget.endSec,
+                intervalSec: widget.intervalSec,
+                isBusy: widget.isBusy,
+                onTimeRangeChanged: widget.onTimeRangeChanged,
+                onIntervalChanged: widget.onIntervalChanged,
               ),
-            ],
-          ),
-          Slider(
-            value: widget.intervalSec,
-            min: 0.5,
-            max: 5.0,
-            divisions: 9,
-            onChanged: widget.isBusy ? null : widget.onIntervalChanged,
-          ),
-          FilledButton.icon(
-            onPressed: (widget.videoFile == null || widget.isBusy)
-                ? null
-                : widget.onExtract,
-            icon: const Icon(Icons.auto_awesome_motion),
-            label: const Text('Tách ảnh lại'),
-          ),
+            const SizedBox(height: 6),
+            FilledButton.icon(
+              onPressed: (widget.videoFile == null || widget.isBusy)
+                  ? null
+                  : () {
+                      setState(() {
+                        _showPreviewPlayer = false;
+                        _isExpanded = false;
+                      });
+                      widget.onExtract();
+                    },
+              icon: const Icon(Icons.auto_awesome_motion),
+              label: Text(
+                hasValidDuration
+                    ? 'Tách ảnh (~$estimatedCount ảnh)'
+                    : 'Tách ảnh lại',
+              ),
+            ),
+          ],
         ],
       ),
     );

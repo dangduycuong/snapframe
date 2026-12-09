@@ -60,10 +60,14 @@ class HomeScreen extends StatelessWidget {
               children: [
                 ControlPanel(
                   videoFile: state.videoFile,
+                  videoDurationSec: state.videoDurationSec,
+                  startSec: state.startSec,
+                  endSec: state.endSec,
                   intervalSec: state.intervalSec,
                   isBusy: state.isBusy,
                   onPickVideo: cubit.pickVideo,
                   onSubmitUrl: cubit.loadAndExtractFromUrl,
+                  onTimeRangeChanged: cubit.updateTimeRange,
                   onIntervalChanged: cubit.updateInterval,
                   onExtract: cubit.extractFrames,
                 ),
