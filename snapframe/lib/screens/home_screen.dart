@@ -66,7 +66,7 @@ class HomeScreen extends StatelessWidget {
                   intervalSec: state.intervalSec,
                   isBusy: state.isBusy,
                   onPickVideo: cubit.pickVideo,
-                  onSubmitUrl: cubit.loadAndExtractFromUrl,
+                  onSubmitUrl: cubit.loadVideoFromUrl,
                   onTimeRangeChanged: cubit.updateTimeRange,
                   onIntervalChanged: cubit.updateInterval,
                   onExtract: cubit.extractFrames,
