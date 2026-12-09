@@ -55,7 +55,7 @@ class VideoFrameService {
 
     final int startMs = (effectiveStart * 1000).round();
     final int endMs = (effectiveEnd * 1000).round();
-    final int stepMs = (intervalSec * 1000).round().clamp(50, 60000);
+    final int stepMs = (intervalSec * 1000).round().clamp(30, 60000);
 
     final List<int> timestampMsList = [];
     for (int ms = startMs; ms <= endMs; ms += stepMs) {
