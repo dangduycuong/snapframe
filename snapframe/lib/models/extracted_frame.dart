@@ -8,7 +8,7 @@ class ExtractedFrame extends Equatable {
   const ExtractedFrame({
     required this.filePath,
     required this.timestampSec,
-    this.isSelected = true,
+    this.isSelected = false, // Mặc định chưa chọn tấm nào
   });
 
   ExtractedFrame copyWith({

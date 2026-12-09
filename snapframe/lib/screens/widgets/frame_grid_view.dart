@@ -40,60 +40,76 @@ class FrameGridView extends StatelessWidget {
       itemBuilder: (context, index) {
         final frame = frames[index];
         return GestureDetector(
-          onTap: () => onOpenPreview(index), // Chạm vào ảnh để xem phóng to
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.file(
-                  File(frame.filePath),
-                  fit: BoxFit.cover,
-                  opacity: AlwaysStoppedAnimation(
-                    frame.isSelected ? 1.0 : 0.35,
-                  ),
-                ),
+          onTap: () => onOpenPreview(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: frame.isSelected
+                    ? Colors.greenAccent
+                    : Colors.transparent,
+                width: 2.5, // Viền xanh nổi bật khi được chọn
               ),
-              // Vùng chạm riêng cho nút tick chọn nhanh ở góc trên phải
-              Positioned(
-                top: 0,
-                right: 0,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onToggleSelect(index),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(
-                      frame.isSelected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      color: frame.isSelected
-                          ? Colors.greenAccent
-                          : Colors.white70,
-                      size: 24,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(9.5),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Luôn hiển thị sáng rõ 100%, không làm mờ
+                  Image.file(File(frame.filePath), fit: BoxFit.cover),
+                  // Vùng chạm riêng cho nút tick chọn nhanh
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onToggleSelect(index),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: Colors.black38,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            frame.isSelected
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            color: frame.isSelected
+                                ? Colors.greenAccent
+                                : Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  Positioned(
+                    bottom: 4,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${frame.timestampSec.toStringAsFixed(1)}s',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              Positioned(
-                bottom: 4,
-                left: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '${frame.timestampSec.toStringAsFixed(1)}s',
-                    style: const TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         );
       },
