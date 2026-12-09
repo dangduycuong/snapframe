@@ -80,116 +80,132 @@ class _ControlPanelState extends State<ControlPanel> {
     final hasValidDuration =
         widget.videoFile != null && widget.videoDurationSec > 0;
     final estimatedCount = _estimateFrameCount();
+    final maxPanelHeight = MediaQuery.sizeOf(context).height * 0.72;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest
-            .withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => setState(() => _isExpanded = !_isExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.tune,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _isExpanded
-                          ? 'Bảng điều khiển tách ảnh'
-                          : (hasValidDuration
-                                ? '${_formatTime(widget.startSec)} - ${_formatTime(widget.endSec)} • ${widget.intervalSec.toStringAsFixed(2)}s'
-                                : fileName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    _isExpanded ? 'Thu gọn' : 'Mở rộng',
-                    style: TextStyle(
-                      fontSize: 12,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxPanelHeight),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _isExpanded = !_isExpanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.tune,
+                      size: 18,
                       color: Theme.of(context).colorScheme.primary,
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _isExpanded
+                            ? 'Bảng điều khiển tách ảnh'
+                            : (hasValidDuration
+                                  ? '${_formatTime(widget.startSec)} - ${_formatTime(widget.endSec)} • ${widget.intervalSec.toStringAsFixed(2)}s'
+                                  : fileName),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _isExpanded ? 'Thu gọn' : 'Mở rộng',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _isExpanded
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_isExpanded) ...[
+              const SizedBox(height: 10),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      VideoSourceBar(
+                        videoFile: widget.videoFile,
+                        hasValidDuration: hasValidDuration,
+                        isBusy: widget.isBusy,
+                        showPreviewPlayer: _showPreviewPlayer,
+                        onPickVideo: widget.onPickVideo,
+                        onSubmitUrl: widget.onSubmitUrl,
+                        onTogglePreview: () {
+                          setState(
+                            () => _showPreviewPlayer = !_showPreviewPlayer,
+                          );
+                        },
+                      ),
+                      if (hasValidDuration && _showPreviewPlayer)
+                        MiniVideoPlayerSection(
+                          videoFile: widget.videoFile!,
+                          startSec: widget.startSec,
+                          endSec: widget.endSec,
+                          isBusy: widget.isBusy,
+                          onSetStart: _handleSetStart,
+                          onSetEnd: _handleSetEnd,
+                        ),
+                      ExtractionSettingsSection(
+                        hasVideo: hasValidDuration,
+                        videoDurationSec: widget.videoDurationSec,
+                        startSec: widget.startSec,
+                        endSec: widget.endSec,
+                        intervalSec: widget.intervalSec,
+                        isBusy: widget.isBusy,
+                        onTimeRangeChanged: widget.onTimeRangeChanged,
+                        onIntervalChanged: widget.onIntervalChanged,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          if (_isExpanded) ...[
-            const SizedBox(height: 10),
-            VideoSourceBar(
-              videoFile: widget.videoFile,
-              hasValidDuration: hasValidDuration,
-              isBusy: widget.isBusy,
-              showPreviewPlayer: _showPreviewPlayer,
-              onPickVideo: widget.onPickVideo,
-              onSubmitUrl: widget.onSubmitUrl,
-              onTogglePreview: () {
-                setState(() => _showPreviewPlayer = !_showPreviewPlayer);
-              },
-            ),
-            if (hasValidDuration && _showPreviewPlayer)
-              MiniVideoPlayerSection(
-                videoFile: widget.videoFile!,
-                startSec: widget.startSec,
-                endSec: widget.endSec,
-                isBusy: widget.isBusy,
-                onSetStart: _handleSetStart,
-                onSetEnd: _handleSetEnd,
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: (widget.videoFile == null || widget.isBusy)
+                    ? null
+                    : () {
+                        setState(() {
+                          _showPreviewPlayer = false;
+                          _isExpanded = false;
+                        });
+                        widget.onExtract();
+                      },
+                icon: const Icon(Icons.auto_awesome_motion),
+                label: Text(
+                  hasValidDuration
+                      ? 'Tách ảnh (~$estimatedCount ảnh)'
+                      : 'Tách ảnh',
+                ),
               ),
-            if (hasValidDuration)
-              ExtractionSettingsSection(
-                videoDurationSec: widget.videoDurationSec,
-                startSec: widget.startSec,
-                endSec: widget.endSec,
-                intervalSec: widget.intervalSec,
-                isBusy: widget.isBusy,
-                onTimeRangeChanged: widget.onTimeRangeChanged,
-                onIntervalChanged: widget.onIntervalChanged,
-              ),
-            const SizedBox(height: 6),
-            FilledButton.icon(
-              onPressed: (widget.videoFile == null || widget.isBusy)
-                  ? null
-                  : () {
-                      setState(() {
-                        _showPreviewPlayer = false;
-                        _isExpanded = false;
-                      });
-                      widget.onExtract();
-                    },
-              icon: const Icon(Icons.auto_awesome_motion),
-              label: Text(
-                hasValidDuration
-                    ? 'Tách ảnh (~$estimatedCount ảnh)'
-                    : 'Tách ảnh lại',
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

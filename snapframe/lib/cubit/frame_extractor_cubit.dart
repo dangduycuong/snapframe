@@ -30,7 +30,8 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     }
   }
 
-  Future<void> loadAndExtractFromUrl(String url) async {
+  /// Tải video từ link TikTok và hiển thị sẵn sàng để người dùng chỉnh thông số trước khi tách
+  Future<void> loadVideoFromUrl(String url) async {
     if (state.isBusy) return;
 
     emit(
@@ -61,10 +62,11 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
           startSec: 0.0,
           endSec: duration,
           progressMessage: '',
+          feedbackMessage:
+              'Đã tải video xong! Hãy chọn khoảng thời gian và bấm Tách ảnh.',
+          isError: false,
         ),
       );
-
-      await extractFrames();
     } catch (e) {
       emit(
         state.copyWith(

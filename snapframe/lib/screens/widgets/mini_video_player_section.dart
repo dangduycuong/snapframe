@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import 'fullscreen_video_trim_dialog.dart';
+
 class MiniVideoPlayerSection extends StatefulWidget {
   final File videoFile;
   final double startSec;
@@ -98,12 +100,27 @@ class _MiniVideoPlayerSectionState extends State<MiniVideoPlayerSection> {
     controller.seekTo(Duration(milliseconds: targetMs));
   }
 
+  void _openFullscreenDialog() {
+    final controller = _controller;
+    if (controller == null || !_isInitialized) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => FullscreenVideoTrimDialog(
+        controller: controller,
+        initialStartSec: widget.startSec,
+        initialEndSec: widget.endSec,
+        onSetStart: widget.onSetStart,
+        onSetEnd: widget.onSetEnd,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
     if (!_isInitialized || controller == null) {
       return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.symmetric(vertical: 20),
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
@@ -121,9 +138,9 @@ class _MiniVideoPlayerSectionState extends State<MiniVideoPlayerSection> {
       child: Column(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             child: SizedBox(
-              height: 150,
+              height: 280,
               child: AspectRatio(
                 aspectRatio: controller.value.aspectRatio,
                 child: GestureDetector(
@@ -145,15 +162,15 @@ class _MiniVideoPlayerSectionState extends State<MiniVideoPlayerSection> {
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Lùi 0.05s',
-                icon: const Icon(Icons.replay_5, size: 18),
-                onPressed: () => _stepFrame(-50),
+                tooltip: 'Lùi 1 frame (0.03s)',
+                icon: const Icon(Icons.skip_previous, size: 19),
+                onPressed: () => _stepFrame(-30),
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Tiến 0.05s',
-                icon: const Icon(Icons.forward_5, size: 18),
-                onPressed: () => _stepFrame(50),
+                tooltip: 'Tiến 1 frame (0.03s)',
+                icon: const Icon(Icons.skip_next, size: 19),
+                onPressed: () => _stepFrame(30),
               ),
               Expanded(
                 child: SliderTheme(
@@ -182,6 +199,12 @@ class _MiniVideoPlayerSectionState extends State<MiniVideoPlayerSection> {
                   fontWeight: FontWeight.bold,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Phóng to video',
+                icon: const Icon(Icons.fullscreen, size: 20),
+                onPressed: _openFullscreenDialog,
               ),
             ],
           ),

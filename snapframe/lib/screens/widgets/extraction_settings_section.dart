@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 class ExtractionSettingsSection extends StatefulWidget {
+  final bool hasVideo;
   final double videoDurationSec;
   final double startSec;
   final double endSec;
@@ -11,6 +12,7 @@ class ExtractionSettingsSection extends StatefulWidget {
 
   const ExtractionSettingsSection({
     super.key,
+    required this.hasVideo,
     required this.videoDurationSec,
     required this.startSec,
     required this.endSec,
@@ -51,6 +53,7 @@ class _ExtractionSettingsSectionState extends State<ExtractionSettingsSection> {
   @override
   Widget build(BuildContext context) {
     final isUltraFineActive = _showUltraFine || widget.intervalSec < 0.1;
+    final canSlideRange = widget.hasVideo && widget.videoDurationSec > 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,7 +64,9 @@ class _ExtractionSettingsSectionState extends State<ExtractionSettingsSection> {
           children: [
             const Text('Khoảng thời gian cắt:', style: TextStyle(fontSize: 13)),
             Text(
-              '${_formatTime(widget.startSec)} - ${_formatTime(widget.endSec)}',
+              canSlideRange
+                  ? '${_formatTime(widget.startSec)} - ${_formatTime(widget.endSec)}'
+                  : '--:--.-- - --:--.--',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
           ],
@@ -69,13 +74,15 @@ class _ExtractionSettingsSectionState extends State<ExtractionSettingsSection> {
         SizedBox(
           height: 36,
           child: RangeSlider(
-            values: RangeValues(
-              widget.startSec.clamp(0.0, widget.videoDurationSec),
-              widget.endSec.clamp(0.0, widget.videoDurationSec),
-            ),
+            values: canSlideRange
+                ? RangeValues(
+                    widget.startSec.clamp(0.0, widget.videoDurationSec),
+                    widget.endSec.clamp(0.0, widget.videoDurationSec),
+                  )
+                : const RangeValues(0.0, 1.0),
             min: 0.0,
-            max: widget.videoDurationSec,
-            onChanged: widget.isBusy
+            max: canSlideRange ? widget.videoDurationSec : 1.0,
+            onChanged: (!canSlideRange || widget.isBusy)
                 ? null
                 : (values) {
                     if (values.end - values.start >= 0.05) {
