@@ -16,13 +16,14 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     if (state.isBusy) return;
     final file = await _videoService.pickVideo();
     if (file != null) {
-      final duration = await _videoService.getVideoDurationSec(file);
+      final meta = await _videoService.getVideoMetadata(file);
       emit(
         state.copyWith(
           videoFile: file,
-          videoDurationSec: duration,
+          videoDurationSec: meta.durationSec,
+          videoQualityInfo: meta.summaryLabel,
           startSec: 0.0,
-          endSec: duration,
+          endSec: meta.durationSec,
           frames: [],
           clearFeedback: true,
         ),
@@ -52,15 +53,16 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
         },
       );
 
-      final duration = await _videoService.getVideoDurationSec(downloadedFile);
+      final meta = await _videoService.getVideoMetadata(downloadedFile);
 
       emit(
         state.copyWith(
           status: ProcessStatus.idle,
           videoFile: downloadedFile,
-          videoDurationSec: duration,
+          videoDurationSec: meta.durationSec,
+          videoQualityInfo: meta.summaryLabel,
           startSec: 0.0,
-          endSec: duration,
+          endSec: meta.durationSec,
           progressMessage: '',
           feedbackMessage:
               'Đã tải video xong! Hãy chọn khoảng thời gian và bấm Tách ảnh.',

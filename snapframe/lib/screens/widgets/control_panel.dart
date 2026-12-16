@@ -9,6 +9,7 @@ import 'video_source_bar.dart';
 class ControlPanel extends StatefulWidget {
   final File? videoFile;
   final double videoDurationSec;
+  final String videoQualityInfo;
   final double startSec;
   final double endSec;
   final double intervalSec;
@@ -24,6 +25,7 @@ class ControlPanel extends StatefulWidget {
     super.key,
     required this.videoFile,
     required this.videoDurationSec,
+    required this.videoQualityInfo,
     required this.startSec,
     required this.endSec,
     required this.intervalSec,
@@ -153,6 +155,7 @@ class _ControlPanelState extends State<ControlPanel> {
                     children: [
                       VideoSourceBar(
                         videoFile: widget.videoFile,
+                        videoQualityInfo: widget.videoQualityInfo,
                         hasValidDuration: hasValidDuration,
                         isBusy: widget.isBusy,
                         showPreviewPlayer: _showPreviewPlayer,
@@ -165,6 +168,7 @@ class _ControlPanelState extends State<ControlPanel> {
                           );
                         },
                       ),
+
                       if (hasValidDuration && _showPreviewPlayer)
                         MiniVideoPlayerSection(
                           videoFile: widget.videoFile!,

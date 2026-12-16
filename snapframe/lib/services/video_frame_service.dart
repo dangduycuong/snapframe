@@ -28,6 +28,22 @@ class VideoFrameService {
     return durationMs / 1000.0;
   }
 
+  Future<VideoMetadata> getVideoMetadata(File videoFile) async {
+    final sizeBytes = videoFile.existsSync() ? await videoFile.length() : 0;
+    final controller = VideoPlayerController.file(videoFile);
+    await controller.initialize();
+    final durationMs = controller.value.duration.inMilliseconds;
+    final size = controller.value.size;
+    await controller.dispose();
+
+    return VideoMetadata(
+      durationSec: durationMs / 1000.0,
+      width: size.width.round(),
+      height: size.height.round(),
+      sizeBytes: sizeBytes,
+    );
+  }
+
   Future<List<ExtractedFrame>> extractFrames({
     required File videoFile,
     required double intervalSec,
@@ -132,5 +148,44 @@ class VideoFrameService {
     }
 
     await Gal.putVideo(videoFile.path, album: 'SnapFrame');
+  }
+}
+
+class VideoMetadata {
+  final double durationSec;
+  final int width;
+  final int height;
+  final int sizeBytes;
+
+  const VideoMetadata({
+    required this.durationSec,
+    required this.width,
+    required this.height,
+    required this.sizeBytes,
+  });
+
+  String get resolutionLabel =>
+      (width > 0 && height > 0) ? '${width}x$height' : '';
+
+  String get fileSizeLabel {
+    if (sizeBytes <= 0) return '';
+    const kb = 1024;
+    const mb = kb * 1024;
+    const gb = mb * 1024;
+    if (sizeBytes >= gb) {
+      return '${(sizeBytes / gb).toStringAsFixed(2)} GB';
+    }
+    if (sizeBytes >= mb) {
+      return '${(sizeBytes / mb).toStringAsFixed(1)} MB';
+    }
+    return '${(sizeBytes / kb).toStringAsFixed(0)} KB';
+  }
+
+  String get summaryLabel {
+    final parts = [
+      if (resolutionLabel.isNotEmpty) resolutionLabel,
+      if (fileSizeLabel.isNotEmpty) fileSizeLabel,
+    ];
+    return parts.join(' • ');
   }
 }

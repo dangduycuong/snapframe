@@ -61,6 +61,7 @@ class HomeScreen extends StatelessWidget {
                 ControlPanel(
                   videoFile: state.videoFile,
                   videoDurationSec: state.videoDurationSec,
+                  videoQualityInfo: state.videoQualityInfo,
                   startSec: state.startSec,
                   endSec: state.endSec,
                   intervalSec: state.intervalSec,
@@ -72,6 +73,7 @@ class HomeScreen extends StatelessWidget {
                   onExtract: cubit.extractFrames,
                   onSaveVideo: cubit.saveCurrentVideo,
                 ),
+
                 const SizedBox(height: 12),
                 if (state.isBusy) ...[
                   const LinearProgressIndicator(),

@@ -9,6 +9,7 @@ enum ProcessStatus { idle, downloading, extracting, saving }
 class FrameExtractorState extends Equatable {
   final File? videoFile;
   final double videoDurationSec;
+  final String videoQualityInfo;
   final double startSec;
   final double endSec;
   final double intervalSec;
@@ -21,6 +22,7 @@ class FrameExtractorState extends Equatable {
   const FrameExtractorState({
     this.videoFile,
     this.videoDurationSec = 0.0,
+    this.videoQualityInfo = '',
     this.startSec = 0.0,
     this.endSec = 0.0,
     this.intervalSec = 1.0,
@@ -37,6 +39,7 @@ class FrameExtractorState extends Equatable {
   FrameExtractorState copyWith({
     File? videoFile,
     double? videoDurationSec,
+    String? videoQualityInfo,
     double? startSec,
     double? endSec,
     double? intervalSec,
@@ -50,6 +53,7 @@ class FrameExtractorState extends Equatable {
     return FrameExtractorState(
       videoFile: videoFile ?? this.videoFile,
       videoDurationSec: videoDurationSec ?? this.videoDurationSec,
+      videoQualityInfo: videoQualityInfo ?? this.videoQualityInfo,
       startSec: startSec ?? this.startSec,
       endSec: endSec ?? this.endSec,
       intervalSec: intervalSec ?? this.intervalSec,
@@ -67,6 +71,7 @@ class FrameExtractorState extends Equatable {
   List<Object?> get props => [
     videoFile?.path,
     videoDurationSec,
+    videoQualityInfo,
     startSec,
     endSec,
     intervalSec,

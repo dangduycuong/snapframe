@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 class VideoSourceBar extends StatefulWidget {
   final File? videoFile;
+  final String videoQualityInfo;
   final bool hasValidDuration;
   final bool isBusy;
   final bool showPreviewPlayer;
@@ -16,6 +17,7 @@ class VideoSourceBar extends StatefulWidget {
   const VideoSourceBar({
     super.key,
     required this.videoFile,
+    required this.videoQualityInfo,
     required this.hasValidDuration,
     required this.isBusy,
     required this.showPreviewPlayer,
@@ -146,6 +148,39 @@ class _VideoSourceBarState extends State<VideoSourceBar> {
             ),
           ],
         ),
+        if (widget.videoQualityInfo.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer
+                  .withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.hd_outlined,
+                  size: 15,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Chất lượng video: ${widget.videoQualityInfo}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
