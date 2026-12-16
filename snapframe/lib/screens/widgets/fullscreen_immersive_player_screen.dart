@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:snapframe/screens/widgets/fullscreen_unlock_badge.dart';
 import 'package:video_player/video_player.dart';
 
 import 'fullscreen_player_controls_overlay.dart';
@@ -21,6 +22,7 @@ class _FullscreenImmersivePlayerScreenState
     extends State<FullscreenImmersivePlayerScreen> {
   final TransformationController _transformController =
       TransformationController();
+  Offset _doubleTapPosition = Offset.zero;
   bool _showControls = true;
   bool _isLandscapeLocked = false;
   bool _isTouchLocked = false;
@@ -55,16 +57,29 @@ class _FullscreenImmersivePlayerScreenState
   }
 
   void _onTransformChanged() {
-    final scale = _transformController.value.getMaxScaleOnAxis();
-    final zoomed = scale > 1.02;
+    final zoomed = _transformController.value.getMaxScaleOnAxis() > 1.02;
     if (zoomed != _isZoomed && mounted) {
       setState(() {
         _isZoomed = zoomed;
-        if (_isZoomed) {
-          _showControls = false;
-        }
+        if (_isZoomed) _showControls = false;
       });
     }
+  }
+
+  void _handleDoubleTap() {
+    if (_isTouchLocked) return;
+    if (_isZoomed) {
+      _resetZoom();
+      return;
+    }
+
+    const double targetScale = 2.5;
+    final x = -_doubleTapPosition.dx * (targetScale - 1);
+    final y = -_doubleTapPosition.dy * (targetScale - 1);
+
+    _transformController.value = Matrix4.identity()
+      ..translateByDouble(x, y, 0.0, 1.0)
+      ..scaleByDouble(targetScale, targetScale, 1.0, 1.0);
   }
 
   void _resetZoom() {
@@ -91,20 +106,11 @@ class _FullscreenImmersivePlayerScreenState
   void _handleScreenTap() {
     if (_isTouchLocked) {
       setState(() => _showUnlockButton = !_showUnlockButton);
-      if (_showUnlockButton) {
-        _restartHideTimer();
-      } else {
-        _hideTimer?.cancel();
-      }
+      _showUnlockButton ? _restartHideTimer() : _hideTimer?.cancel();
       return;
     }
-
     setState(() => _showControls = !_showControls);
-    if (_showControls) {
-      _restartHideTimer();
-    } else {
-      _hideTimer?.cancel();
-    }
+    _showControls ? _restartHideTimer() : _hideTimer?.cancel();
   }
 
   void _lockTouch() {
@@ -138,34 +144,20 @@ class _FullscreenImmersivePlayerScreenState
   }
 
   void _seekRelative(int deltaSeconds) {
-    final current = widget.controller.value.position;
-    final max = widget.controller.value.duration;
-    final targetMs = (current.inMilliseconds + deltaSeconds * 1000).clamp(
-      0,
-      max.inMilliseconds,
-    );
+    final current = widget.controller.value.position.inMilliseconds;
+    final max = widget.controller.value.duration.inMilliseconds;
+    final targetMs = (current + deltaSeconds * 1000).clamp(0, max);
     widget.controller.seekTo(Duration(milliseconds: targetMs));
-    _restartHideTimer();
-  }
-
-  Future<void> _changeSpeed(double speed) async {
-    await widget.controller.setPlaybackSpeed(speed);
-    if (mounted) setState(() {});
     _restartHideTimer();
   }
 
   Future<void> _toggleOrientation() async {
     setState(() => _isLandscapeLocked = !_isLandscapeLocked);
-    if (_isLandscapeLocked) {
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
-    } else {
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-      ]);
-    }
+    await SystemChrome.setPreferredOrientations(
+      _isLandscapeLocked
+          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+          : [DeviceOrientation.portraitUp],
+    );
     _restartHideTimer();
   }
 
@@ -190,9 +182,9 @@ class _FullscreenImmersivePlayerScreenState
         body: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _handleScreenTap,
-          onDoubleTap: _isTouchLocked
-              ? null
-              : (_isZoomed ? _resetZoom : _togglePlay),
+          onDoubleTapDown: (details) =>
+              _doubleTapPosition = details.localPosition,
+          onDoubleTap: _isTouchLocked ? null : _handleDoubleTap,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -236,7 +228,11 @@ class _FullscreenImmersivePlayerScreenState
                         );
                         _restartHideTimer();
                       },
-                      onChangeSpeed: _changeSpeed,
+                      onChangeSpeed: (speed) async {
+                        await widget.controller.setPlaybackSpeed(speed);
+                        if (mounted) setState(() {});
+                        _restartHideTimer();
+                      },
                     ),
                   ),
                 ),
@@ -255,54 +251,10 @@ class _FullscreenImmersivePlayerScreenState
                   ),
                 ),
               if (_isTouchLocked)
-                SafeArea(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: AnimatedOpacity(
-                        opacity: _showUnlockButton ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: IgnorePointer(
-                          ignoring: !_showUnlockButton,
-                          child: Material(
-                            color: Colors.black.withValues(alpha: 0.7),
-                            borderRadius: BorderRadius.circular(24),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: _restartHideTimer,
-                              onLongPress: _unlockTouch,
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.lock,
-                                      color: Colors.amberAccent,
-                                      size: 18,
-                                    ),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'Giữ để mở khóa',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                FullscreenUnlockBadge(
+                  visible: _showUnlockButton,
+                  onTap: _restartHideTimer,
+                  onLongPress: _unlockTouch,
                 ),
             ],
           ),
