@@ -28,6 +28,9 @@ class FullscreenVideoTrimDialog extends StatefulWidget {
 }
 
 class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
+  final TransformationController _transformController =
+      TransformationController();
+  Offset _doubleTapPosition = Offset.zero;
   late double _startSec;
   late double _endSec;
   bool _showOverlayControls = true;
@@ -75,6 +78,7 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
 
   @override
   void dispose() {
+    _transformController.dispose();
     _hideOverlayTimer?.cancel();
     widget.controller.removeListener(_onTick);
     super.dispose();
@@ -154,12 +158,37 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _toggleOverlay,
+                        onDoubleTapDown: (details) =>
+                            _doubleTapPosition = details.localPosition,
+                        onDoubleTap: () {
+                          final scale = _transformController.value
+                              .getMaxScaleOnAxis();
+                          if (scale > 1.02) {
+                            _transformController.value = Matrix4.identity();
+                          } else {
+                            const double targetScale = 2.5;
+                            final x =
+                                -_doubleTapPosition.dx * (targetScale - 1);
+                            final y =
+                                -_doubleTapPosition.dy * (targetScale - 1);
+                            _transformController.value = Matrix4.identity()
+                              ..translateByDouble(x, y, 0.0, 1.0)
+                              ..scaleByDouble(
+                                targetScale,
+                                targetScale,
+                                1.0,
+                                1.0,
+                              );
+                          }
+                        },
                         child: InteractiveViewer(
+                          transformationController: _transformController,
                           minScale: 1.0,
                           maxScale: 4.0,
                           child: VideoPlayer(widget.controller),
                         ),
                       ),
+
                       IgnorePointer(
                         ignoring: !_showOverlayControls,
                         child: AnimatedOpacity(
