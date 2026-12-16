@@ -31,15 +31,17 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     }
   }
 
-  /// Tải video từ link TikTok và hiển thị sẵn sàng để người dùng chỉnh thông số trước khi tách
+  /// Tải video từ link đa nền tảng và hiển thị sẵn sàng để người dùng chỉnh thông số trước khi tách
   Future<void> loadVideoFromUrl(String url) async {
     if (state.isBusy) return;
+
+    final platform = _tiktokService.detectPlatform(url);
 
     emit(
       state.copyWith(
         status: ProcessStatus.downloading,
         frames: [],
-        progressMessage: 'Đang lấy thông tin video TikTok...',
+        progressMessage: 'Đang lấy thông tin video ${platform.label}...',
         clearFeedback: true,
       ),
     );
@@ -49,7 +51,11 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
         url,
         onDownloadProgress: (progress) {
           final percent = (progress * 100).toInt();
-          emit(state.copyWith(progressMessage: 'Đang tải video: $percent%'));
+          emit(
+            state.copyWith(
+              progressMessage: 'Đang tải video ${platform.label}: $percent%',
+            ),
+          );
         },
       );
 
@@ -65,7 +71,7 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
           endSec: meta.durationSec,
           progressMessage: '',
           feedbackMessage:
-              'Đã tải video xong! Hãy chọn khoảng thời gian và bấm Tách ảnh.',
+              'Đã tải video ${platform.label} xong! Chọn khoảng thời gian và bấm Tách ảnh hoặc Lưu video.',
           isError: false,
         ),
       );

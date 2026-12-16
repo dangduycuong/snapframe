@@ -65,7 +65,7 @@ class _VideoSourceBarState extends State<VideoSourceBar> {
                 controller: _urlController,
                 enabled: !widget.isBusy,
                 decoration: InputDecoration(
-                  hintText: 'Dán link video TikTok...',
+                  hintText: 'Dán link TikTok, Douyin, FB, IG, YouTube...',
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
