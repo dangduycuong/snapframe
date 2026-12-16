@@ -5,6 +5,7 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
   final VideoPlayerController controller;
   final bool isLandscapeLocked;
   final VoidCallback onBack;
+  final VoidCallback onLockControls;
   final VoidCallback onToggleLoop;
   final VoidCallback onToggleOrientation;
   final VoidCallback onTogglePlay;
@@ -16,6 +17,7 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
     required this.controller,
     required this.isLandscapeLocked,
     required this.onBack,
+    required this.onLockControls,
     required this.onToggleLoop,
     required this.onToggleOrientation,
     required this.onTogglePlay,
@@ -75,6 +77,11 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Khóa cảm ứng',
+                    icon: const Icon(Icons.lock_open, color: Colors.white),
+                    onPressed: onLockControls,
                   ),
                   IconButton(
                     tooltip: isLooping ? 'Đang bật lặp lại' : 'Tắt lặp lại',
