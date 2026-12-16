@@ -12,9 +12,12 @@ class ImageActionService {
       throw Exception('Không tìm thấy tệp ảnh để chia sẻ.');
     }
 
-    await Share.shareXFiles([
-      XFile(filePath),
-    ], sharePositionOrigin: sharePositionOrigin);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(filePath)],
+        sharePositionOrigin: sharePositionOrigin,
+      ),
+    );
   }
 
   /// Copy trực tiếp dữ liệu ảnh vào Clipboard để dán thẳng vào khung bình luận
