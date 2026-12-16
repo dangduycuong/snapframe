@@ -11,6 +11,7 @@ class VideoSourceBar extends StatefulWidget {
   final VoidCallback onPickVideo;
   final ValueChanged<String> onSubmitUrl;
   final VoidCallback onTogglePreview;
+  final VoidCallback onSaveVideo;
 
   const VideoSourceBar({
     super.key,
@@ -21,6 +22,7 @@ class VideoSourceBar extends StatefulWidget {
     required this.onPickVideo,
     required this.onSubmitUrl,
     required this.onTogglePreview,
+    required this.onSaveVideo,
   });
 
   @override
@@ -117,6 +119,12 @@ class _VideoSourceBarState extends State<VideoSourceBar> {
             ),
             if (widget.hasValidDuration) ...[
               const SizedBox(width: 6),
+              IconButton.filledTonal(
+                tooltip: 'Lưu video vào thư viện',
+                onPressed: widget.isBusy ? null : widget.onSaveVideo,
+                icon: const Icon(Icons.download_outlined, size: 20),
+              ),
+              const SizedBox(width: 4),
               IconButton.filledTonal(
                 tooltip: widget.showPreviewPlayer
                     ? 'Ẩn trình phát'

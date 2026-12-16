@@ -70,6 +70,7 @@ class HomeScreen extends StatelessWidget {
                   onTimeRangeChanged: cubit.updateTimeRange,
                   onIntervalChanged: cubit.updateInterval,
                   onExtract: cubit.extractFrames,
+                  onSaveVideo: cubit.saveCurrentVideo,
                 ),
                 const SizedBox(height: 12),
                 if (state.isBusy) ...[
