@@ -19,16 +19,20 @@ class FullscreenImmersivePlayerScreen extends StatefulWidget {
 
 class _FullscreenImmersivePlayerScreenState
     extends State<FullscreenImmersivePlayerScreen> {
+  final TransformationController _transformController =
+      TransformationController();
   bool _showControls = true;
   bool _isLandscapeLocked = false;
   bool _isTouchLocked = false;
   bool _showUnlockButton = false;
+  bool _isZoomed = false;
   Timer? _hideTimer;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onTick);
+    _transformController.addListener(_onTransformChanged);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !widget.controller.value.isPlaying) {
@@ -48,6 +52,28 @@ class _FullscreenImmersivePlayerScreenState
     } else {
       setState(() {});
     }
+  }
+
+  void _onTransformChanged() {
+    final scale = _transformController.value.getMaxScaleOnAxis();
+    final zoomed = scale > 1.02;
+    if (zoomed != _isZoomed && mounted) {
+      setState(() {
+        _isZoomed = zoomed;
+        if (_isZoomed) {
+          _showControls = false;
+        }
+      });
+    }
+  }
+
+  void _resetZoom() {
+    _transformController.value = Matrix4.identity();
+    setState(() {
+      _isZoomed = false;
+      _showControls = true;
+    });
+    _restartHideTimer();
   }
 
   void _restartHideTimer() {
@@ -146,6 +172,8 @@ class _FullscreenImmersivePlayerScreenState
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _transformController.removeListener(_onTransformChanged);
+    _transformController.dispose();
     widget.controller.removeListener(_onTick);
     widget.controller.setPlaybackSpeed(1.0);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -162,14 +190,23 @@ class _FullscreenImmersivePlayerScreenState
         body: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _handleScreenTap,
-          onDoubleTap: _isTouchLocked ? null : _togglePlay,
+          onDoubleTap: _isTouchLocked
+              ? null
+              : (_isZoomed ? _resetZoom : _togglePlay),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Center(
-                child: AspectRatio(
-                  aspectRatio: widget.controller.value.aspectRatio,
-                  child: VideoPlayer(widget.controller),
+              InteractiveViewer(
+                transformationController: _transformController,
+                panEnabled: !_isTouchLocked,
+                scaleEnabled: !_isTouchLocked,
+                minScale: 1.0,
+                maxScale: 4.0,
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: widget.controller.value.aspectRatio,
+                    child: VideoPlayer(widget.controller),
+                  ),
                 ),
               ),
               if (!_isTouchLocked)
@@ -200,6 +237,20 @@ class _FullscreenImmersivePlayerScreenState
                         _restartHideTimer();
                       },
                       onChangeSpeed: _changeSpeed,
+                    ),
+                  ),
+                ),
+              if (_isZoomed && !_isTouchLocked)
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 64),
+                      child: FilledButton.tonalIcon(
+                        onPressed: _resetZoom,
+                        icon: const Icon(Icons.zoom_out_map, size: 18),
+                        label: const Text('Đặt lại thu phóng (1x)'),
+                      ),
                     ),
                   ),
                 ),

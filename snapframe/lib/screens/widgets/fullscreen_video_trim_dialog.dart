@@ -154,7 +154,11 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _toggleOverlay,
-                        child: VideoPlayer(widget.controller),
+                        child: InteractiveViewer(
+                          minScale: 1.0,
+                          maxScale: 4.0,
+                          child: VideoPlayer(widget.controller),
+                        ),
                       ),
                       IgnorePointer(
                         ignoring: !_showOverlayControls,
