@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
+
+import 'fullscreen_immersive_player_screen.dart';
 
 class FullscreenVideoTrimDialog extends StatefulWidget {
   final VideoPlayerController controller;
@@ -25,6 +30,8 @@ class FullscreenVideoTrimDialog extends StatefulWidget {
 class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
   late double _startSec;
   late double _endSec;
+  bool _showOverlayControls = true;
+  Timer? _hideOverlayTimer;
 
   @override
   void initState() {
@@ -32,14 +39,43 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
     _startSec = widget.initialStartSec;
     _endSec = widget.initialEndSec;
     widget.controller.addListener(_onTick);
+    _revealOverlayTemporarily();
   }
 
   void _onTick() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _revealOverlayTemporarily() {
+    _hideOverlayTimer?.cancel();
+    setState(() => _showOverlayControls = true);
+    _hideOverlayTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (mounted) {
+        setState(() => _showOverlayControls = false);
+      }
+    });
+  }
+
+  void _toggleOverlay() {
+    if (_showOverlayControls) {
+      _hideOverlayTimer?.cancel();
+      setState(() => _showOverlayControls = false);
+    } else {
+      _revealOverlayTemporarily();
+    }
   }
 
   @override
   void dispose() {
+    _hideOverlayTimer?.cancel();
     widget.controller.removeListener(_onTick);
     super.dispose();
   }
@@ -50,12 +86,13 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
     return '$mins:$secs';
   }
 
-  void _togglePlay() {
+  void _togglePlayPause() {
     if (widget.controller.value.isPlaying) {
       widget.controller.pause();
     } else {
       widget.controller.play();
     }
+    _revealOverlayTemporarily();
   }
 
   void _stepFrame(int deltaMs) {
@@ -66,11 +103,23 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
     widget.controller.seekTo(Duration(milliseconds: targetMs));
   }
 
+  void _openImmersiveFullscreen() {
+    _hideOverlayTimer?.cancel();
+    Navigator.of(context).pop();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            FullscreenImmersivePlayerScreen(controller: widget.controller),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentSec = widget.controller.value.position.inMilliseconds / 1000.0;
     final durationSec =
         widget.controller.value.duration.inMilliseconds / 1000.0;
+    final isPlaying = widget.controller.value.isPlaying;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
@@ -99,9 +148,80 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
                 borderRadius: BorderRadius.circular(12),
                 child: AspectRatio(
                   aspectRatio: widget.controller.value.aspectRatio,
-                  child: GestureDetector(
-                    onTap: _togglePlay,
-                    child: VideoPlayer(widget.controller),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _toggleOverlay,
+                        child: VideoPlayer(widget.controller),
+                      ),
+                      IgnorePointer(
+                        ignoring: !_showOverlayControls,
+                        child: AnimatedOpacity(
+                          opacity: _showOverlayControls ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Center(
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.6),
+                                  shape: const CircleBorder(),
+                                  child: IconButton(
+                                    iconSize: 38,
+                                    color: Colors.white,
+                                    icon: Icon(
+                                      isPlaying
+                                          ? Icons.pause
+                                          : Icons.play_arrow,
+                                    ),
+                                    onPressed: _togglePlayPause,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                right: 10,
+                                bottom: 10,
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: _openImmersiveFullscreen,
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.fullscreen,
+                                            color: Colors.white,
+                                            size: 18,
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Toàn màn hình',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -110,12 +230,8 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
             Row(
               children: [
                 IconButton(
-                  icon: Icon(
-                    widget.controller.value.isPlaying
-                        ? Icons.pause
-                        : Icons.play_arrow,
-                  ),
-                  onPressed: _togglePlay,
+                  icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
+                  onPressed: _togglePlayPause,
                 ),
                 IconButton(
                   tooltip: 'Lùi 1 frame (0.03s)',
