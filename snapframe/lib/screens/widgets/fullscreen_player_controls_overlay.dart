@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import 'fullscreen_top_actions_bar.dart';
+
 class FullscreenPlayerControlsOverlay extends StatelessWidget {
   final VideoPlayerController controller;
   final bool isLandscapeLocked;
-  final VoidCallback onBack;
+  final VoidCallback onExitFullscreen;
   final VoidCallback onLockControls;
   final VoidCallback onToggleLoop;
   final VoidCallback onToggleOrientation;
@@ -13,13 +15,11 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
   final ValueChanged<double> onSeekToSec;
   final ValueChanged<double> onChangeSpeed;
 
-  static const List<double> _speedOptions = [0.5, 1.0, 1.25, 1.5, 2.0];
-
   const FullscreenPlayerControlsOverlay({
     super.key,
     required this.controller,
     required this.isLandscapeLocked,
-    required this.onBack,
+    required this.onExitFullscreen,
     required this.onLockControls,
     required this.onToggleLoop,
     required this.onToggleOrientation,
@@ -36,13 +36,6 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
     return '$mins:$secs';
   }
 
-  String _formatSpeed(double speed) {
-    if (speed == speed.roundToDouble()) {
-      return '${speed.toInt()}x';
-    }
-    return '${speed}x';
-  }
-
   @override
   Widget build(BuildContext context) {
     final position = controller.value.position;
@@ -50,8 +43,6 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
     final currentSec = position.inMilliseconds / 1000.0;
     final durationSec = duration.inMilliseconds / 1000.0;
     final isPlaying = controller.value.isPlaying;
-    final isLooping = controller.value.isLooping;
-    final currentSpeed = controller.value.playbackSpeed;
 
     return Container(
       decoration: const BoxDecoration(
@@ -59,124 +50,26 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black87,
+            Colors.black54,
             Colors.transparent,
             Colors.transparent,
             Colors.black87,
           ],
-          stops: [0.0, 0.22, 0.72, 1.0],
+          stops: [0.0, 0.18, 0.78, 1.0],
         ),
       ),
       child: SafeArea(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Thoát toàn màn hình',
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: onBack,
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Chế độ toàn màn hình',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  PopupMenuButton<double>(
-                    tooltip: 'Tốc độ phát',
-                    initialValue: currentSpeed,
-                    onSelected: onChangeSpeed,
-                    color: Colors.grey.shade900,
-                    itemBuilder: (context) => _speedOptions.map((speed) {
-                      final isSelected = (speed - currentSpeed).abs() < 0.01;
-                      return PopupMenuItem<double>(
-                        value: speed,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              _formatSpeed(speed),
-                              style: TextStyle(
-                                color: isSelected
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.white,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                            if (isSelected)
-                              Icon(
-                                Icons.check,
-                                size: 18,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: currentSpeed != 1.0
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.white54,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        _formatSpeed(currentSpeed),
-                        style: TextStyle(
-                          color: currentSpeed != 1.0
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Khóa cảm ứng',
-                    icon: const Icon(Icons.lock_open, color: Colors.white),
-                    onPressed: onLockControls,
-                  ),
-                  IconButton(
-                    tooltip: isLooping ? 'Đang bật lặp lại' : 'Tắt lặp lại',
-                    icon: Icon(
-                      isLooping ? Icons.repeat_one_on_outlined : Icons.repeat,
-                      color: isLooping
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.white70,
-                    ),
-                    onPressed: onToggleLoop,
-                  ),
-                  IconButton(
-                    tooltip: isLandscapeLocked ? 'Xoay dọc' : 'Xoay ngang',
-                    icon: Icon(
-                      isLandscapeLocked
-                          ? Icons.screen_lock_portrait
-                          : Icons.screen_rotation,
-                      color: Colors.white,
-                    ),
-                    onPressed: onToggleOrientation,
-                  ),
-                ],
-              ),
+            FullscreenTopActionsBar(
+              currentSpeed: controller.value.playbackSpeed,
+              isLooping: controller.value.isLooping,
+              isLandscapeLocked: isLandscapeLocked,
+              onChangeSpeed: onChangeSpeed,
+              onLockControls: onLockControls,
+              onToggleLoop: onToggleLoop,
+              onToggleOrientation: onToggleOrientation,
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -190,7 +83,7 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
                 const SizedBox(width: 28),
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: Colors.black.withValues(alpha: 0.45),
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
@@ -212,7 +105,7 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
               child: Row(
                 children: [
                   Text(
@@ -249,6 +142,17 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
                       fontSize: 12,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Thu nhỏ màn hình',
+                    icon: const Icon(
+                      Icons.fullscreen_exit,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                    onPressed: onExitFullscreen,
                   ),
                 ],
               ),

@@ -181,7 +181,7 @@ class _FullscreenImmersivePlayerScreenState
                     child: FullscreenPlayerControlsOverlay(
                       controller: widget.controller,
                       isLandscapeLocked: _isLandscapeLocked,
-                      onBack: () => Navigator.of(context).pop(),
+                      onExitFullscreen: () => Navigator.of(context).pop(),
                       onLockControls: _lockTouch,
                       onToggleLoop: () async {
                         await widget.controller.setLooping(
