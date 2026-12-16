@@ -186,4 +186,39 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
       );
     }
   }
+
+  Future<void> saveCurrentVideo() async {
+    final video = state.videoFile;
+    if (video == null || state.isBusy) return;
+
+    emit(
+      state.copyWith(
+        status: ProcessStatus.saving,
+        progressMessage: 'Đang lưu video vào Album SnapFrame...',
+        clearFeedback: true,
+      ),
+    );
+
+    try {
+      await _videoService.saveVideoToGallery(video);
+      emit(
+        state.copyWith(
+          status: ProcessStatus.idle,
+          progressMessage: '',
+          feedbackMessage: 'Đã lưu video thành công vào Album SnapFrame!',
+          isError: false,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: ProcessStatus.idle,
+          progressMessage: '',
+          feedbackMessage:
+              'Lỗi khi lưu video: ${e.toString().replaceFirst('Exception: ', '')}',
+          isError: true,
+        ),
+      );
+    }
+  }
 }

@@ -15,6 +15,7 @@ class ControlPanel extends StatefulWidget {
   final bool isBusy;
   final VoidCallback onPickVideo;
   final ValueChanged<String> onSubmitUrl;
+  final VoidCallback onSaveVideo;
   final void Function(double start, double end) onTimeRangeChanged;
   final ValueChanged<double> onIntervalChanged;
   final VoidCallback onExtract;
@@ -29,6 +30,7 @@ class ControlPanel extends StatefulWidget {
     required this.isBusy,
     required this.onPickVideo,
     required this.onSubmitUrl,
+    required this.onSaveVideo,
     required this.onTimeRangeChanged,
     required this.onIntervalChanged,
     required this.onExtract,
@@ -156,6 +158,7 @@ class _ControlPanelState extends State<ControlPanel> {
                         showPreviewPlayer: _showPreviewPlayer,
                         onPickVideo: widget.onPickVideo,
                         onSubmitUrl: widget.onSubmitUrl,
+                        onSaveVideo: widget.onSaveVideo,
                         onTogglePreview: () {
                           setState(
                             () => _showPreviewPlayer = !_showPreviewPlayer,

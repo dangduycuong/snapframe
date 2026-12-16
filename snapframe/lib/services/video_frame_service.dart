@@ -120,4 +120,17 @@ class VideoFrameService {
     }
     return savedCount;
   }
+
+  Future<void> saveVideoToGallery(File videoFile) async {
+    if (!videoFile.existsSync()) {
+      throw Exception('Không tìm thấy tệp video để lưu.');
+    }
+
+    final hasAccess = await Gal.hasPermission();
+    if (!hasAccess) {
+      await Gal.requestPermission();
+    }
+
+    await Gal.putVideo(videoFile.path, album: 'SnapFrame');
+  }
 }

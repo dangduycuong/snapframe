@@ -99,7 +99,10 @@ class TikTokDownloadService {
         final jsonMap = jsonDecode(response.body) as Map<String, dynamic>;
         if (jsonMap['code'] == 0 && jsonMap['data'] != null) {
           final data = jsonMap['data'] as Map<String, dynamic>;
-          return (data['hdplay'] ?? data['play']) as String?;
+          final hdPlay = data['hdplay']?.toString().trim();
+          final play = data['play']?.toString().trim();
+          if (hdPlay != null && hdPlay.isNotEmpty) return hdPlay;
+          if (play != null && play.isNotEmpty) return play;
         }
       }
     } catch (_) {}
@@ -120,7 +123,15 @@ class TikTokDownloadService {
       if (response.statusCode == 200) {
         final jsonMap = jsonDecode(response.body) as Map<String, dynamic>;
         final video = jsonMap['video'] as Map<String, dynamic>?;
-        return (video?['noWatermark'] ?? video?['watermark']) as String?;
+        final candidates = [
+          video?['noWatermarkHd'],
+          video?['noWatermark'],
+          video?['watermark'],
+        ];
+        for (final url in candidates) {
+          final value = url?.toString().trim();
+          if (value != null && value.isNotEmpty) return value;
+        }
       }
     } catch (_) {}
     return null;
