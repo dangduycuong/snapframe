@@ -122,6 +122,12 @@ class _FullscreenImmersivePlayerScreenState
     _restartHideTimer();
   }
 
+  Future<void> _changeSpeed(double speed) async {
+    await widget.controller.setPlaybackSpeed(speed);
+    if (mounted) setState(() {});
+    _restartHideTimer();
+  }
+
   Future<void> _toggleOrientation() async {
     setState(() => _isLandscapeLocked = !_isLandscapeLocked);
     if (_isLandscapeLocked) {
@@ -141,6 +147,7 @@ class _FullscreenImmersivePlayerScreenState
   void dispose() {
     _hideTimer?.cancel();
     widget.controller.removeListener(_onTick);
+    widget.controller.setPlaybackSpeed(1.0);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
@@ -192,6 +199,7 @@ class _FullscreenImmersivePlayerScreenState
                         );
                         _restartHideTimer();
                       },
+                      onChangeSpeed: _changeSpeed,
                     ),
                   ),
                 ),
