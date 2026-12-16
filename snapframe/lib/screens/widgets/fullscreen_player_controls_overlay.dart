@@ -11,6 +11,9 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
   final VoidCallback onTogglePlay;
   final ValueChanged<int> onSeekRelative;
   final ValueChanged<double> onSeekToSec;
+  final ValueChanged<double> onChangeSpeed;
+
+  static const List<double> _speedOptions = [0.5, 1.0, 1.25, 1.5, 2.0];
 
   const FullscreenPlayerControlsOverlay({
     super.key,
@@ -23,6 +26,7 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
     required this.onTogglePlay,
     required this.onSeekRelative,
     required this.onSeekToSec,
+    required this.onChangeSpeed,
   });
 
   String _formatDuration(Duration duration) {
@@ -30,6 +34,13 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
     final mins = (totalSecs ~/ 60).toString().padLeft(2, '0');
     final secs = (totalSecs % 60).toString().padLeft(2, '0');
     return '$mins:$secs';
+  }
+
+  String _formatSpeed(double speed) {
+    if (speed == speed.roundToDouble()) {
+      return '${speed.toInt()}x';
+    }
+    return '${speed}x';
   }
 
   @override
@@ -40,6 +51,7 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
     final durationSec = duration.inMilliseconds / 1000.0;
     final isPlaying = controller.value.isPlaying;
     final isLooping = controller.value.isLooping;
+    final currentSpeed = controller.value.playbackSpeed;
 
     return Container(
       decoration: const BoxDecoration(
@@ -71,10 +83,70 @@ class FullscreenPlayerControlsOverlay extends StatelessWidget {
                   const Expanded(
                     child: Text(
                       'Chế độ toàn màn hình',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<double>(
+                    tooltip: 'Tốc độ phát',
+                    initialValue: currentSpeed,
+                    onSelected: onChangeSpeed,
+                    color: Colors.grey.shade900,
+                    itemBuilder: (context) => _speedOptions.map((speed) {
+                      final isSelected = (speed - currentSpeed).abs() < 0.01;
+                      return PopupMenuItem<double>(
+                        value: speed,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _formatSpeed(speed),
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.white,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(
+                                Icons.check,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: currentSpeed != 1.0
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.white54,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _formatSpeed(currentSpeed),
+                        style: TextStyle(
+                          color: currentSpeed != 1.0
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
