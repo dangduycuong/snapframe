@@ -1,6 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/extracted_frame.dart';
+import '../models/sniffed_video_item.dart';
+import '../services/direct_media_downloader.dart';
+import '../services/temp_cleanup_service.dart';
 import '../services/tiktok_download_service.dart';
 import '../services/video_frame_service.dart';
 import 'frame_extractor_state.dart';
@@ -16,6 +19,7 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     if (state.isBusy) return;
     final file = await _videoService.pickVideo();
     if (file != null) {
+      await TempCleanupService.cleanupAllAppTempFiles(keepFilePath: file.path);
       final meta = await _videoService.getVideoMetadata(file);
       emit(
         state.copyWith(
@@ -59,6 +63,9 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
         },
       );
 
+      await TempCleanupService.cleanupAllAppTempFiles(
+        keepFilePath: downloadedFile.path,
+      );
       final meta = await _videoService.getVideoMetadata(downloadedFile);
 
       emit(
@@ -72,6 +79,66 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
           progressMessage: '',
           feedbackMessage:
               'Đã tải video ${platform.label} xong! Chọn khoảng thời gian và bấm Tách ảnh hoặc Lưu video.',
+          isError: false,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: ProcessStatus.idle,
+          progressMessage: '',
+          feedbackMessage: e.toString().replaceFirst('Exception: ', ''),
+          isError: true,
+        ),
+      );
+    }
+  }
+
+  /// Tải trực tiếp luồng video bắt được từ Trình duyệt bắt video (giống Cốc Cốc)
+  Future<void> loadSniffedVideo(SniffedVideoItem item) async {
+    if (state.isBusy) return;
+
+    emit(
+      state.copyWith(
+        status: ProcessStatus.downloading,
+        frames: [],
+        progressMessage: 'Đang tải video từ ${item.shortHost}...',
+        clearFeedback: true,
+      ),
+    );
+
+    try {
+      final downloadedFile = await _tiktokService.downloadDirectMediaFile(
+        item.videoUrl,
+        refererUrl: item.pageUrl,
+        filePrefix: 'sniffed',
+        onDownloadProgress: (progress) {
+          final percent = (progress * 100).toInt();
+          emit(
+            state.copyWith(
+              progressMessage:
+                  'Đang tải video từ ${item.shortHost}: $percent%',
+            ),
+          );
+        },
+      );
+
+      await TempCleanupService.cleanupAllAppTempFiles(
+        keepFilePath: downloadedFile.path,
+      );
+      final meta = await _videoService.getVideoMetadata(downloadedFile);
+
+      emit(
+        state.copyWith(
+          status: ProcessStatus.idle,
+          videoFile: downloadedFile,
+          videoDurationSec: meta.durationSec,
+          videoQualityInfo: meta.summaryLabel,
+          startSec: 0.0,
+          endSec: meta.durationSec,
+          progressMessage: '',
+          feedbackMessage:
+              'Đã bắt & tải xong video từ ${item.shortHost}! Sẵn sàng tách ảnh hoặc lưu video.',
           isError: false,
         ),
       );

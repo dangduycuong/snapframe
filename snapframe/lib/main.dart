@@ -1,12 +1,15 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:snapframe/services/tiktok_download_service.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'cubit/frame_extractor_cubit.dart';
 import 'screens/home_screen.dart';
+import 'services/temp_cleanup_service.dart';
+import 'services/tiktok_download_service.dart';
 import 'services/video_frame_service.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  TempCleanupService.cleanupAllAppTempFiles();
   runApp(const SnapFrameApp());
 }
 
