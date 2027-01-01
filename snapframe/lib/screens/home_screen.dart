@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,14 +28,17 @@ class HomeScreen extends StatelessWidget {
     final cubit = context.read<FrameExtractorCubit>();
     if (cubit.state.isBusy) return;
 
-    final selected = await Navigator.of(context).push<SniffedVideoItem>(
+    final result = await Navigator.of(context).push<Object?>(
       MaterialPageRoute(
         builder: (_) => WebVideoSnifferScreen(initialUrl: initialUrl),
       ),
     );
 
-    if (selected != null && context.mounted) {
-      await cubit.loadSniffedVideo(selected);
+    if (!context.mounted || result == null) return;
+    if (result is File) {
+      await cubit.loadRecordedVideoFile(result);
+    } else if (result is SniffedVideoItem) {
+      await cubit.loadSniffedVideo(result);
     }
   }
 
