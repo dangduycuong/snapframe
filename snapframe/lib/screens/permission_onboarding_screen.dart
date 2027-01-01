@@ -10,7 +10,7 @@ class PermissionOnboardingScreen extends StatefulWidget {
   State<PermissionOnboardingScreen> createState() => _PermissionOnboardingScreenState();
 }
 
-class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen> {
+class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen> with WidgetsBindingObserver {
   bool _photoGranted = false;
   bool _screenGranted = false;
   bool _busyPhoto = false;
@@ -19,13 +19,31 @@ class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkInitial();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkInitial();
+    }
   }
 
   Future<void> _checkInitial() async {
     final p = await PermissionOnboardingService.hasPhotoPermission();
+    final s = await PermissionOnboardingService.hasScreenRecordPermission();
     if (!mounted) return;
-    setState(() => _photoGranted = p);
+    setState(() {
+      _photoGranted = p;
+      _screenGranted = s;
+    });
   }
 
   Future<void> _grantPhoto() async {
@@ -59,6 +77,7 @@ class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final showScreenTile = Platform.isIOS || Platform.isAndroid;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -92,12 +111,14 @@ class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
                     busy: _busyPhoto,
                     onGrant: _grantPhoto,
                   ),
-                  if (Platform.isIOS) ...[
+                  if (showScreenTile) ...[
                     const SizedBox(height: 14),
                     _PermissionTile(
                       icon: Icons.videocam_outlined,
-                      title: 'Ghi màn hình (Screen Recording)',
-                      reason: 'Quay lại vùng phát video trên trình duyệt khi trang web chặn tải trực tiếp. Cấp sẵn ngay từ đầu giúp bạn bấm Quay mượt mà kể cả khi đang bật toàn màn hình.',
+                      title: Platform.isAndroid ? 'Ghi màn hình & Nút điều khiển nổi' : 'Ghi màn hình (Screen Recording)',
+                      reason: Platform.isAndroid
+                          ? 'Cho phép hiện nút điều khiển nổi (Tạm dừng / Dừng quay) đè lên video khi quay toàn màn hình. Khi bấm Quay sẽ hiện hộp thoại xác nhận ghi hình của Android.'
+                          : 'Quay lại vùng phát video trên trình duyệt khi trang web chặn tải trực tiếp. Cấp sẵn ngay từ đầu giúp bạn bấm Quay mượt mà kể cả khi đang bật toàn màn hình.',
                       granted: _screenGranted,
                       busy: _busyScreen,
                       onGrant: _grantScreen,

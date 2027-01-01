@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -8,6 +9,7 @@ import '../services/screen_recorder_service.dart';
 import '../services/video_sniffer_helper.dart';
 import '../services/web_video_region_helper.dart';
 import 'widgets/sniffed_videos_sheet.dart';
+import 'widgets/in_app_floating_pill.dart';
 import 'widgets/video_record_bar.dart';
 
 class WebVideoSnifferScreen extends StatefulWidget {
@@ -29,11 +31,14 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
   bool _canGoForward = false;
 
   bool _isRecording = false;
+  bool _isPaused = false;
   bool _isProcessingRecord = false;
   int _recordSec = 0;
   Timer? _recordTimer;
   Rect? _lockedVideoRect;
   Size? _lockedScreenSize;
+  OverlayEntry? _inAppFloatingEntry;
+  Offset _inAppFloatingOffset = const Offset(16, 96);
 
   @override
   void initState() {
@@ -41,13 +46,16 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
     final startUrl = VideoSnifferHelper.normalizeBrowserAddress(widget.initialUrl ?? '');
     _urlController.text = startUrl;
     _currentPageUrl = startUrl;
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && Platform.isAndroid) _showInAppFloating(); });
     ScreenRecorderService.setFloatingHandlers(
       onStateChanged: (rec, paused, sec) {
         if (!mounted) return;
         setState(() {
           _isRecording = rec;
+          _isPaused = paused;
           _recordSec = sec;
         });
+        _inAppFloatingEntry?.markNeedsBuild();
       },
       onStopRequested: () {
         if (mounted && _isRecording) _toggleRecording();
@@ -57,6 +65,7 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
 
   @override
   void dispose() {
+    _removeInAppFloating();
     _recordTimer?.cancel();
     ScreenRecorderService.setFloatingHandlers();
     if (_isRecording) ScreenRecorderService.cancelRecording();
@@ -69,6 +78,56 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
     if (box == null || !box.hasSize) return null;
     final offset = box.localToGlobal(Offset.zero);
     return offset & box.size;
+  }
+
+  void _removeInAppFloating() {
+    _inAppFloatingEntry?.remove();
+    _inAppFloatingEntry = null;
+  }
+
+  void _showInAppFloating() {
+    _removeInAppFloating();
+    if (!mounted) return;
+    _inAppFloatingEntry = OverlayEntry(
+      builder: (ctx) => Positioned(
+        right: _inAppFloatingOffset.dx,
+        top: _inAppFloatingOffset.dy,
+        child: GestureDetector(
+          onPanUpdate: (d) {
+            _inAppFloatingOffset = Offset(
+              (_inAppFloatingOffset.dx - d.delta.dx).clamp(8.0, 260.0),
+              (_inAppFloatingOffset.dy + d.delta.dy).clamp(32.0, 620.0),
+            );
+            _inAppFloatingEntry?.markNeedsBuild();
+          },
+          child: InAppFloatingPill(
+            isRecording: _isRecording,
+            isPaused: _isPaused,
+            elapsedSec: _recordSec,
+            sniffedCount: _sniffedVideos.length,
+            onTogglePause: _togglePauseRecording,
+            onStopRecord: () { if (_isRecording) _toggleRecording(); },
+            onOpenSniffed: _openSniffedVideosSheet,
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context).insert(_inAppFloatingEntry!);
+  }
+
+  Future<void> _togglePauseRecording() async {
+    if (!_isRecording) return;
+    final paused = await ScreenRecorderService.togglePause();
+    if (!mounted) return;
+    setState(() => _isPaused = paused);
+    _inAppFloatingEntry?.markNeedsBuild();
+  }
+
+  Future<void> _startRecordingWithOverlayCheck() async {
+    await _toggleRecording();
+    if (mounted && _isRecording && Platform.isAndroid) {
+      _showInAppFloating();
+    }
   }
 
   Future<void> _toggleRecording() async {
@@ -94,9 +153,11 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
           _lockedScreenSize = screenSize;
         });
         _recordTimer?.cancel();
+        _isPaused = false;
         _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted && _isRecording) {
+          if (mounted && _isRecording && !_isPaused) {
             setState(() => _recordSec++);
+            _inAppFloatingEntry?.markNeedsBuild();
           }
         });
       } catch (e) {
@@ -111,6 +172,7 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
     _recordTimer?.cancel();
     setState(() {
       _isRecording = false;
+      _isPaused = false;
       _isProcessingRecord = true;
     });
     try {
@@ -145,6 +207,7 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
     );
     if (!mounted) return;
     setState(() => _sniffedVideos.insert(0, item));
+    _inAppFloatingEntry?.markNeedsBuild();
   }
 
   Future<void> _scanDomForVideos() async {
@@ -192,6 +255,7 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
         onSelectVideo: (item) => Navigator.of(context).pop(item),
         onClearAll: () {
           setState(() => _sniffedVideos.clear());
+          _inAppFloatingEntry?.markNeedsBuild();
           Navigator.of(context).pop();
         },
       ),
@@ -201,19 +265,30 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final quickLinks = <Map<String, String>>[
-      {'label': 'TikTok', 'host': 'tiktok.com'},
-      {'label': 'Douyin', 'host': 'douyin.com'},
-      {'label': 'Facebook', 'host': 'facebook.com'},
-      {'label': 'Instagram', 'host': 'instagram.com'},
-      {'label': 'YouTube', 'host': 'youtube.com'},
-    ];
-
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        actions: Platform.isAndroid ? null : [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton.icon(
+              onPressed: _openSniffedVideosSheet,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                visualDensity: VisualDensity.compact,
+                backgroundColor: _sniffedVideos.isNotEmpty ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest,
+                foregroundColor: _sniffedVideos.isNotEmpty ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+              ),
+              icon: const Icon(Icons.download_for_offline, size: 17),
+              label: Text(
+                _sniffedVideos.isNotEmpty ? 'Bắt (${_sniffedVideos.length})' : 'Bắt video',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ],
         title: Padding(
-          padding: const EdgeInsets.only(right: 12),
+          padding: const EdgeInsets.only(right: 6),
           child: TextField(
             controller: _urlController,
             textInputAction: TextInputAction.go,
@@ -232,31 +307,12 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
             ),
           ),
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(42),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: quickLinks.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 6),
-                  itemBuilder: (_, idx) {
-                    final site = quickLinks[idx];
-                    return ActionChip(
-                      label: Text(site['label']!, style: const TextStyle(fontSize: 12)),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _navigateTo(Uri.https(site['host']!, '/').toString()),
-                    );
-                  },
-                ),
-              ),
-              if (_loadProgress < 1.0) LinearProgressIndicator(value: _loadProgress, minHeight: 2),
-            ],
-          ),
-        ),
+        bottom: _loadProgress < 1.0
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(2),
+                child: LinearProgressIndicator(value: _loadProgress, minHeight: 2),
+              )
+            : null,
       ),
       body: InAppWebView(
         key: _webViewKey,
@@ -347,34 +403,44 @@ class _WebVideoSnifferScreenState extends State<WebVideoSnifferScreen> {
         },
       ),
       bottomNavigationBar: BottomAppBar(
-        height: 58,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          children: [
-            IconButton(tooltip: 'Quay lại', onPressed: _canGoBack ? () => _webController?.goBack() : null, icon: const Icon(Icons.arrow_back_ios_new, size: 18)),
-            IconButton(tooltip: 'Tiến tới', onPressed: _canGoForward ? () => _webController?.goForward() : null, icon: const Icon(Icons.arrow_forward_ios, size: 18)),
-            IconButton(tooltip: 'Tải lại', onPressed: () => _webController?.reload(), icon: const Icon(Icons.refresh, size: 20)),
-            IconButton(tooltip: 'Quét video', onPressed: _scanDomForVideos, icon: const Icon(Icons.radar, size: 20)),
-            if (ScreenRecorderService.isSupported) ...[
-              const SizedBox(width: 4),
-              VideoRecordButton(
-                isRecording: _isRecording,
-                isProcessing: _isProcessingRecord,
-                elapsedSec: _recordSec,
-                onToggleRecord: _toggleRecording,
+        height: 56,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 34, minHeight: 36), tooltip: 'Quay lại', onPressed: _canGoBack ? () => _webController?.goBack() : null, icon: const Icon(Icons.arrow_back_ios_new, size: 17)),
+                      IconButton(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 34, minHeight: 36), tooltip: 'Tiến tới', onPressed: _canGoForward ? () => _webController?.goForward() : null, icon: const Icon(Icons.arrow_forward_ios, size: 17)),
+                      IconButton(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 34, minHeight: 36), tooltip: 'Tải lại', onPressed: () => _webController?.reload(), icon: const Icon(Icons.refresh, size: 19)),
+                      IconButton(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 34, minHeight: 36), tooltip: 'Quét video', onPressed: _scanDomForVideos, icon: const Icon(Icons.radar, size: 19)),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (ScreenRecorderService.isSupported)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: VideoRecordButton(
+                            isRecording: _isRecording,
+                            isProcessing: _isProcessingRecord,
+                            elapsedSec: _recordSec,
+                            onToggleRecord: _startRecordingWithOverlayCheck,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-            const Spacer(),
-            FilledButton.icon(
-              onPressed: _openSniffedVideosSheet,
-              style: FilledButton.styleFrom(
-                backgroundColor: _sniffedVideos.isNotEmpty ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest,
-                foregroundColor: _sniffedVideos.isNotEmpty ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
-              ),
-              icon: const Icon(Icons.download_for_offline, size: 18),
-              label: Text(_sniffedVideos.isNotEmpty ? 'Bắt (${_sniffedVideos.length})' : 'Bắt video'),
             ),
-          ],
+          ),
         ),
       ),
     );

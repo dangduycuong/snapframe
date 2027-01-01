@@ -45,8 +45,18 @@ class PermissionOnboardingService {
     }
   }
 
+  static Future<bool> hasScreenRecordPermission() async {
+    if (Platform.isIOS) return false;
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _recChannel.invokeMethod<bool>('hasScreenPerm') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> requestScreenRecordPermission() async {
-    if (!Platform.isIOS) return true;
+    if (!Platform.isIOS && !Platform.isAndroid) return true;
     try {
       return await _recChannel.invokeMethod<bool>('requestPermission') ?? false;
     } catch (_) {
