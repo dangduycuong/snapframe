@@ -20,12 +20,17 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openWebSniffer(BuildContext context) async {
+  Future<void> _openWebSniffer(
+    BuildContext context, {
+    String? initialUrl,
+  }) async {
     final cubit = context.read<FrameExtractorCubit>();
     if (cubit.state.isBusy) return;
 
     final selected = await Navigator.of(context).push<SniffedVideoItem>(
-      MaterialPageRoute(builder: (_) => const WebVideoSnifferScreen()),
+      MaterialPageRoute(
+        builder: (_) => WebVideoSnifferScreen(initialUrl: initialUrl),
+      ),
     );
 
     if (selected != null && context.mounted) {
@@ -39,15 +44,35 @@ class HomeScreen extends StatelessWidget {
 
     return BlocConsumer<FrameExtractorCubit, FrameExtractorState>(
       listenWhen: (prev, curr) =>
-          curr.feedbackMessage != null &&
-          prev.feedbackMessage != curr.feedbackMessage,
+          (curr.feedbackMessage != null &&
+              prev.feedbackMessage != curr.feedbackMessage) ||
+          (curr.pendingBrowserFallbackUrl != null &&
+              prev.pendingBrowserFallbackUrl !=
+                  curr.pendingBrowserFallbackUrl),
       listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(state.feedbackMessage!),
-            backgroundColor: state.isError ? Colors.redAccent : null,
-          ),
-        );
+        if (state.feedbackMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.feedbackMessage!),
+              backgroundColor: state.isError ? Colors.redAccent : null,
+            ),
+          );
+        }
+
+        final fallbackUrl = state.pendingBrowserFallbackUrl;
+        if (fallbackUrl != null && fallbackUrl.isNotEmpty) {
+          final platformName = state.pendingPlatformLabel ?? 'trang web';
+          cubit.clearBrowserFallback();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Đang mở trình duyệt bắt video $platformName tự động...',
+              ),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+          _openWebSniffer(context, initialUrl: fallbackUrl);
+        }
       },
       builder: (context, state) {
         final allSelected =
