@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 class ScreenRecorderService {
   static const MethodChannel _channel = MethodChannel('com.snapframe/screen_recorder');
 
-  static bool get isSupported => Platform.isIOS;
+  static bool get isSupported => Platform.isIOS || Platform.isAndroid;
 
   static void setFloatingHandlers({
     void Function(bool isRecording, bool isPaused, int seconds)? onStateChanged,
