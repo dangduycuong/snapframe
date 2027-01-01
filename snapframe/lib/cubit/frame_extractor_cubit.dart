@@ -1,6 +1,6 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:io';
 
-import '../models/extracted_frame.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../models/sniffed_video_item.dart';
 import '../services/direct_media_downloader.dart';
 import '../services/temp_cleanup_service.dart';
@@ -9,291 +9,290 @@ import '../services/video_frame_service.dart';
 import 'frame_extractor_state.dart';
 
 class FrameExtractorCubit extends Cubit<FrameExtractorState> {
-  final VideoFrameService _videoService;
-  final TikTokDownloadService _tiktokService;
+  final VideoFrameService _videoFrameService;
+  final TikTokDownloadService _tikTokDownloadService;
 
-  FrameExtractorCubit(this._videoService, this._tiktokService)
-    : super(const FrameExtractorState());
+  FrameExtractorCubit(this._videoFrameService, this._tikTokDownloadService)
+      : super(const FrameExtractorState());
+
+  Future<void> _applyLoadedVideo(File file, {String? successMessage}) async {
+    final oldFile = state.videoFile;
+    final oldFrames = state.frames;
+
+    final meta = await _videoFrameService.getVideoMetadata(file);
+    final duration = meta.durationSec;
+
+    if (oldFile != null && oldFile.path != file.path) {
+      await TempCleanupService.deleteIfManagedTempFile(oldFile);
+    }
+    for (final frame in oldFrames) {
+      await TempCleanupService.deleteIfManagedTempFile(File(frame.filePath));
+    }
+
+    emit(
+      state.copyWith(
+        videoFile: file,
+        videoDurationSec: duration,
+        videoQualityInfo: meta.summaryLabel,
+        startSec: 0.0,
+        endSec: duration,
+        frames: const [],
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: successMessage,
+        clearFeedback: successMessage == null,
+        isError: false,
+        clearBrowserFallback: true,
+      ),
+    );
+  }
 
   Future<void> pickVideo() async {
     if (state.isBusy) return;
-    final file = await _videoService.pickVideo();
-    if (file != null) {
-      await TempCleanupService.cleanupAllAppTempFiles(keepFilePath: file.path);
-      final meta = await _videoService.getVideoMetadata(file);
-      emit(
-        state.copyWith(
-          videoFile: file,
-          videoDurationSec: meta.durationSec,
-          videoQualityInfo: meta.summaryLabel,
-          startSec: 0.0,
-          endSec: meta.durationSec,
-          frames: [],
-          clearFeedback: true,
-        ),
-      );
+    try {
+      emit(state.copyWith(clearFeedback: true, clearBrowserFallback: true));
+      final file = await _videoFrameService.pickVideo();
+      if (file == null) return;
+
+      emit(state.copyWith(
+        isBusy: true,
+        progressMessage: 'Đang đọc thông tin video...',
+      ));
+      await _applyLoadedVideo(file);
+    } catch (e) {
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: 'Không thể đọc video: $e',
+        isError: true,
+      ));
     }
   }
 
-  /// Tải video từ link đa nền tảng và hiển thị sẵn sàng để người dùng chỉnh thông số trước khi tách
-  Future<void> loadVideoFromUrl(String url) async {
+  Future<void> loadVideoFromUrl(String rawUrl) async {
     if (state.isBusy) return;
-
-    final platform = _tiktokService.detectPlatform(url);
-
-    emit(
-      state.copyWith(
-        status: ProcessStatus.downloading,
-        frames: [],
-        progressMessage: 'Đang lấy thông tin video ${platform.label}...',
-        clearFeedback: true,
-      ),
-    );
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      emit(state.copyWith(
+        feedbackMessage: 'Vui lòng dán đường link video.',
+        isError: true,
+      ));
+      return;
+    }
 
     try {
-      final downloadedFile = await _tiktokService.downloadVideoFromUrl(
-        url,
+      emit(state.copyWith(
+        isBusy: true,
+        progressMessage: 'Đang phân tích và tải video...',
+        clearFeedback: true,
+        clearBrowserFallback: true,
+      ));
+
+      final result = await _tikTokDownloadService.resolveAndLoadVideo(
+        trimmed,
         onDownloadProgress: (progress) {
-          final percent = (progress * 100).toInt();
-          emit(
-            state.copyWith(
-              progressMessage: 'Đang tải video ${platform.label}: $percent%',
-            ),
-          );
+          final pct = (progress * 100).clamp(0, 100).toStringAsFixed(0);
+          emit(state.copyWith(
+            isBusy: true,
+            progressMessage: 'Đang tải video ($pct%)...',
+          ));
         },
       );
 
-      await TempCleanupService.cleanupAllAppTempFiles(
-        keepFilePath: downloadedFile.path,
-      );
-      final meta = await _videoService.getVideoMetadata(downloadedFile);
+      if (result.needsBrowserFallback) {
+        emit(state.copyWith(
+          isBusy: false,
+          progressMessage: '',
+          pendingBrowserFallbackUrl: result.fallbackBrowserUrl,
+          pendingPlatformLabel: result.platform.label,
+        ));
+        return;
+      }
 
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          videoFile: downloadedFile,
-          videoDurationSec: meta.durationSec,
-          videoQualityInfo: meta.summaryLabel,
-          startSec: 0.0,
-          endSec: meta.durationSec,
+      if (result.hasFile) {
+        await _applyLoadedVideo(
+          result.file!,
+          successMessage: 'Đã tải xong video từ ${result.platform.label}!',
+        );
+        return;
+      }
+
+      if (result.hasStream) {
+        emit(state.copyWith(
+          isBusy: false,
           progressMessage: '',
-          feedbackMessage:
-              'Đã tải video ${platform.label} xong! Chọn khoảng thời gian và bấm Tách ảnh hoặc Lưu video.',
-          isError: false,
-        ),
-      );
+          pendingBrowserFallbackUrl: trimmed,
+          pendingPlatformLabel: result.platform.label,
+        ));
+      }
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage: e.toString().replaceFirst('Exception: ', ''),
-          isError: true,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      ));
     }
   }
 
-  /// Tải trực tiếp luồng video bắt được từ Trình duyệt bắt video (giống Cốc Cốc)
   Future<void> loadSniffedVideo(SniffedVideoItem item) async {
     if (state.isBusy) return;
-
-    emit(
-      state.copyWith(
-        status: ProcessStatus.downloading,
-        frames: [],
-        progressMessage: 'Đang tải video từ ${item.shortHost}...',
-        clearFeedback: true,
-      ),
-    );
-
     try {
-      final downloadedFile = await _tiktokService.downloadDirectMediaFile(
+      emit(state.copyWith(
+        isBusy: true,
+        progressMessage: 'Đang tải video đã bắt từ trình duyệt...',
+        clearFeedback: true,
+        clearBrowserFallback: true,
+      ));
+
+      final file = await _tikTokDownloadService.downloadDirectMediaFile(
         item.videoUrl,
         refererUrl: item.pageUrl,
-        filePrefix: 'sniffed',
         onDownloadProgress: (progress) {
-          final percent = (progress * 100).toInt();
-          emit(
-            state.copyWith(
-              progressMessage:
-                  'Đang tải video từ ${item.shortHost}: $percent%',
-            ),
-          );
+          final pct = (progress * 100).clamp(0, 100).toStringAsFixed(0);
+          emit(state.copyWith(
+            isBusy: true,
+            progressMessage: 'Đang tải video ($pct%)...',
+          ));
         },
       );
 
-      await TempCleanupService.cleanupAllAppTempFiles(
-        keepFilePath: downloadedFile.path,
-      );
-      final meta = await _videoService.getVideoMetadata(downloadedFile);
-
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          videoFile: downloadedFile,
-          videoDurationSec: meta.durationSec,
-          videoQualityInfo: meta.summaryLabel,
-          startSec: 0.0,
-          endSec: meta.durationSec,
-          progressMessage: '',
-          feedbackMessage:
-              'Đã bắt & tải xong video từ ${item.shortHost}! Sẵn sàng tách ảnh hoặc lưu video.',
-          isError: false,
-        ),
+      await _applyLoadedVideo(
+        file,
+        successMessage: 'Đã tải xong video từ ${item.shortHost}!',
       );
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage: e.toString().replaceFirst('Exception: ', ''),
-          isError: true,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      ));
     }
   }
 
-  void updateInterval(double value) {
-    if (state.isBusy) return;
-    emit(state.copyWith(intervalSec: value, clearFeedback: true));
+  void clearBrowserFallback() {
+    emit(state.copyWith(clearBrowserFallback: true));
   }
 
-  void updateTimeRange(double startSec, double endSec) {
-    if (state.isBusy) return;
-    emit(
-      state.copyWith(startSec: startSec, endSec: endSec, clearFeedback: true),
-    );
+  void updateTimeRange(double start, double end) {
+    emit(state.copyWith(startSec: start, endSec: end));
+  }
+
+  void updateInterval(double interval) {
+    emit(state.copyWith(intervalSec: interval));
   }
 
   Future<void> extractFrames() async {
-    final video = state.videoFile;
-    if (video == null || state.isBusy) return;
-
-    emit(
-      state.copyWith(
-        status: ProcessStatus.extracting,
-        frames: [],
-        progressMessage: 'Đang đọc video...',
-        clearFeedback: true,
-      ),
-    );
+    final file = state.videoFile;
+    if (file == null || state.isBusy) return;
 
     try {
-      final result = await _videoService.extractFrames(
-        videoFile: video,
+      emit(state.copyWith(
+        isBusy: true,
+        progressMessage: 'Đang tách khung hình...',
+        clearFeedback: true,
+      ));
+
+      for (final frame in state.frames) {
+        await TempCleanupService.deleteIfManagedTempFile(File(frame.filePath));
+      }
+
+      final extracted = await _videoFrameService.extractFrames(
+        videoFile: file,
         intervalSec: state.intervalSec,
         startSec: state.startSec,
         endSec: state.endSec,
         onProgress: (current, total) {
-          emit(
-            state.copyWith(progressMessage: 'Đang tách ảnh: $current / $total'),
-          );
+          emit(state.copyWith(
+            isBusy: true,
+            progressMessage: 'Đang tách ảnh $current/$total...',
+          ));
         },
       );
 
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          frames: result,
-          progressMessage: '',
-        ),
-      );
+      emit(state.copyWith(
+        frames: extracted,
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: extracted.isEmpty
+            ? 'Không tách được khung hình nào.'
+            : 'Đã tách ${extracted.length} khung hình!',
+        isError: extracted.isEmpty,
+      ));
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage: 'Lỗi khi tách ảnh: $e',
-          isError: true,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: 'Lỗi tách khung hình: $e',
+        isError: true,
+      ));
     }
   }
 
   void toggleFrameSelection(int index) {
-    if (state.isBusy || index < 0 || index >= state.frames.length) return;
-
-    final updatedList = List<ExtractedFrame>.from(state.frames);
-    final current = updatedList[index];
-    updatedList[index] = current.copyWith(isSelected: !current.isSelected);
-
-    emit(state.copyWith(frames: updatedList, clearFeedback: true));
+    if (index < 0 || index >= state.frames.length) return;
+    final updated = List.of(state.frames);
+    updated[index] = updated[index].copyWith(isSelected: !updated[index].isSelected);
+    emit(state.copyWith(frames: updated));
   }
 
   void toggleSelectAll(bool selectAll) {
-    if (state.isBusy || state.frames.isEmpty) return;
-    final updatedList = state.frames
-        .map((f) => f.copyWith(isSelected: selectAll))
-        .toList();
-    emit(state.copyWith(frames: updatedList, clearFeedback: true));
+    final updated =
+        state.frames.map((f) => f.copyWith(isSelected: selectAll)).toList();
+    emit(state.copyWith(frames: updated));
   }
 
   Future<void> saveSelectedFrames() async {
-    if (state.isBusy || state.selectedCount == 0) return;
-
-    emit(
-      state.copyWith(
-        status: ProcessStatus.saving,
-        progressMessage: 'Đang lưu vào Album SnapFrame...',
-        clearFeedback: true,
-      ),
-    );
-
+    if (state.selectedCount == 0 || state.isBusy) return;
     try {
-      final count = await _videoService.saveFramesToGallery(state.frames);
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage: 'Đã lưu thành công $count ảnh vào Album SnapFrame!',
-          isError: false,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: true,
+        progressMessage: 'Đang lưu ảnh vào thư viện...',
+        clearFeedback: true,
+      ));
+
+      final count = await _videoFrameService.saveFramesToGallery(state.frames);
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: 'Đã lưu $count ảnh vào Album SnapFrame!',
+        isError: false,
+      ));
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage: 'Lỗi khi lưu ảnh: $e',
-          isError: true,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: 'Lỗi lưu ảnh: $e',
+        isError: true,
+      ));
     }
   }
 
   Future<void> saveCurrentVideo() async {
-    final video = state.videoFile;
-    if (video == null || state.isBusy) return;
-
-    emit(
-      state.copyWith(
-        status: ProcessStatus.saving,
-        progressMessage: 'Đang lưu video vào Album SnapFrame...',
-        clearFeedback: true,
-      ),
-    );
-
+    final file = state.videoFile;
+    if (file == null || state.isBusy) return;
     try {
-      await _videoService.saveVideoToGallery(video);
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage: 'Đã lưu video thành công vào Album SnapFrame!',
-          isError: false,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: true,
+        progressMessage: 'Đang lưu video gốc vào thư viện...',
+        clearFeedback: true,
+      ));
+
+      await _videoFrameService.saveVideoToGallery(file);
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: 'Đã lưu video gốc vào Album SnapFrame!',
+        isError: false,
+      ));
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: ProcessStatus.idle,
-          progressMessage: '',
-          feedbackMessage:
-              'Lỗi khi lưu video: ${e.toString().replaceFirst('Exception: ', '')}',
-          isError: true,
-        ),
-      );
+      emit(state.copyWith(
+        isBusy: false,
+        progressMessage: '',
+        feedbackMessage: 'Lỗi lưu video: $e',
+        isError: true,
+      ));
     }
   }
 }
