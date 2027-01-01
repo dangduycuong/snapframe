@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../cubit/frame_extractor_cubit.dart';
 import '../cubit/frame_extractor_state.dart';
+import '../models/sniffed_video_item.dart';
 import 'frame_preview_screen.dart';
+import 'web_video_sniffer_screen.dart';
 import 'widgets/control_panel.dart';
 import 'widgets/frame_grid_view.dart';
 
@@ -16,6 +18,19 @@ class HomeScreen extends StatelessWidget {
         builder: (_) => FramePreviewScreen(initialIndex: index),
       ),
     );
+  }
+
+  Future<void> _openWebSniffer(BuildContext context) async {
+    final cubit = context.read<FrameExtractorCubit>();
+    if (cubit.state.isBusy) return;
+
+    final selected = await Navigator.of(context).push<SniffedVideoItem>(
+      MaterialPageRoute(builder: (_) => const WebVideoSnifferScreen()),
+    );
+
+    if (selected != null && context.mounted) {
+      await cubit.loadSniffedVideo(selected);
+    }
   }
 
   @override
@@ -41,6 +56,11 @@ class HomeScreen extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Trình duyệt bắt video (giống Cốc Cốc)',
+              onPressed: state.isBusy ? null : () => _openWebSniffer(context),
+              icon: const Icon(Icons.travel_explore),
+            ),
             title: const Text(
               'SnapFrame',
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -73,7 +93,6 @@ class HomeScreen extends StatelessWidget {
                   onExtract: cubit.extractFrames,
                   onSaveVideo: cubit.saveCurrentVideo,
                 ),
-
                 const SizedBox(height: 12),
                 if (state.isBusy) ...[
                   const LinearProgressIndicator(),
