@@ -125,30 +125,30 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
         widget.controller.value.duration.inMilliseconds / 1000.0;
     final isPlaying = widget.controller.value.isPlaying;
 
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+    return Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
                   'Soi khung hình chi tiết',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Icons.close, color: Colors.white),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-            Flexible(
-              child: ClipRRect(
+            Expanded(
+              child: Center(
+                child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: AspectRatio(
                   aspectRatio: widget.controller.value.aspectRatio,
@@ -258,22 +258,23 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
                   ),
                 ),
               ),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 IconButton(
-                  icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
+                  icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white),
                   onPressed: _togglePlayPause,
                 ),
                 IconButton(
                   tooltip: 'Lùi 1 frame (0.03s)',
-                  icon: const Icon(Icons.skip_previous),
+                  icon: const Icon(Icons.skip_previous, color: Colors.white),
                   onPressed: () => _stepFrame(-30),
                 ),
                 IconButton(
                   tooltip: 'Tiến 1 frame (0.03s)',
-                  icon: const Icon(Icons.skip_next),
+                  icon: const Icon(Icons.skip_next, color: Colors.white),
                   onPressed: () => _stepFrame(30),
                 ),
                 Expanded(
@@ -330,6 +331,7 @@ class _FullscreenVideoTrimDialogState extends State<FullscreenVideoTrimDialog> {
               ],
             ),
           ],
+          ),
         ),
       ),
     );

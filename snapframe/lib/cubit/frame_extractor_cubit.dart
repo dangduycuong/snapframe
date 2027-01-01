@@ -171,6 +171,16 @@ class FrameExtractorCubit extends Cubit<FrameExtractorState> {
     }
   }
 
+  Future<void> loadRecordedVideoFile(File file) async {
+    if (state.isBusy) return;
+    try {
+      emit(state.copyWith(isBusy: true, progressMessage: 'Đang nạp video đã quay...', clearFeedback: true));
+      await _applyLoadedVideo(file, successMessage: 'Đã quay & cắt khung hình video xong!');
+    } catch (e) {
+      emit(state.copyWith(isBusy: false, progressMessage: '', feedbackMessage: 'Lỗi nạp video đã quay: $e', isError: true));
+    }
+  }
+
   void clearBrowserFallback() {
     emit(state.copyWith(clearBrowserFallback: true));
   }
